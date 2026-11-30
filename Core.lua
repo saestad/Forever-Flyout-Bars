@@ -154,6 +154,13 @@ function ns:GetBar(id)
     end
 end
 
+function ns:GetBarByName(name)
+    if not name then return end
+    for _, bar in ipairs(self.db.bars) do
+        if bar.name == name then return bar end
+    end
+end
+
 ---------------------------------------------------------------------------
 -- Entries
 ---------------------------------------------------------------------------
@@ -375,7 +382,7 @@ function ns:DuplicateBar(src)
     end
     if not name then self:Notify("Couldn't find a free name for the copy.") return end
 
-    local bar = { id = self.db.nextId, name = name, entries = {} }
+    local bar = { id = self.db.nextId, name = name, entries = {}, icon = src.icon, tooltip = src.tooltip }
     self.db.nextId = self.db.nextId + 1
     for k in pairs(DEFAULTS) do bar[k] = src[k] end
     for i, e in ipairs(src.entries) do bar.entries[i] = { type = e.type, id = e.id, name = e.name } end
@@ -394,10 +401,10 @@ function ns:RenameBar(bar, newName)
     if not name then self:Notify(err) return end
     if name == bar.name then return true end
 
-    local idx = GetMacroIndexByName(bar.name)
+    local idx = self:FindBarMacro(bar)
     bar.name = name
-    if idx and idx > 0 and self:IsOurMacro(idx, bar) then
-        EditMacro(idx, name, self:MacroIcon(bar), self:MacroBody(bar))
+    if idx then
+        self:WriteMacro(idx, name, self:MacroIcon(bar), self:MacroBody(bar))
     end
     self:Notify("Renamed to \"" .. name .. "\".", "ok")
     self:RequestScan()
@@ -405,8 +412,9 @@ function ns:RenameBar(bar, newName)
     return true
 end
 
--- Icon shown for a bar in lists: the first entry's icon.
+-- Icon shown for a bar in lists: its own icon if it has one, otherwise the first entry's icon.
 function ns:BarIcon(bar)
+    if bar.icon then return bar.icon end
     local first = bar.entries[1]
     if first then return select(2, self:EntryInfo(first)) end
     return self.QUESTION_ICON
@@ -425,8 +433,8 @@ function ns:DeleteBar(id)
     if not self:CheckCombat() then return end
     for i, bar in ipairs(self.db.bars) do
         if bar.id == id then
-            local idx = GetMacroIndexByName(bar.name)
-            if idx and idx > 0 and self:IsOurMacro(idx, bar) then DeleteMacro(idx) end
+            local idx = self:FindBarMacro(bar)
+            if idx then DeleteMacro(idx) end
             tremove(self.db.bars, i)
             self:ReleaseBar(id)
             break
@@ -440,10 +448,12 @@ end
 -- Macros
 ---------------------------------------------------------------------------
 
--- The macro shows the first entry's icon/cooldown via #showtooltip and clicks the bar's secure toggle.
+-- The macro clicks the bar's secure toggle. Without an icon of its own, it also shows the first
+-- entry's icon and cooldown via #showtooltip. With one, there's no #showtooltip, so the macro's own
+-- icon shows (#showtooltip would replace it).
 function ns:MacroBody(bar)
     local first, tip = bar.entries[1], nil
-    if first then
+    if first and not bar.icon then
         if first.type == "spell" then
             tip = GetSpellName(first.id)
         elseif first.type == "item" or first.type == "toy" then
@@ -456,6 +466,7 @@ function ns:MacroBody(bar)
 end
 
 function ns:MacroIcon(bar)
+    if bar.icon then return bar.icon end
     local first = bar.entries[1]
     if first and first.type == "macro" then
         local _, icon = GetMacroInfo(first.name)
@@ -464,29 +475,193 @@ function ns:MacroIcon(bar)
     return self.QUESTION_ICON
 end
 
--- Creates (if create is true) or updates the bar's macro. Returns the macro index.
-function ns:SyncMacro(bar, create)
-    if InCombatLockdown() then self.pendingRefresh = true return end
-    local body = self:MacroBody(bar)
+-- "?" is the game's "use the icon of whatever the macro casts" icon.
+local function IsQuestionMark(icon)
+    if icon == ns.QUESTION_ICON then return true end
+    return type(icon) == "string" and icon:lower():find("inv_misc_questionmark", 1, true) ~= nil
+end
+
+local GetSelectedMacroIcon = C_Macro and C_Macro.GetSelectedMacroIcon
+
+-- The bar id in a macro made by this addon ("/click FMDToggle<id>"), or nil.
+local function MacroBarId(index)
+    local _, _, body = GetMacroInfo(index)
+    return body and tonumber(body:match("/click FMDToggle(%d+)"))
+end
+
+-- The index of this bar's macro on this character, or nil. Looks it up by name first, then by the
+-- /click line, so a macro renamed outside the addon is still found.
+function ns:FindBarMacro(bar)
     local idx = GetMacroIndexByName(bar.name)
-    if idx and idx > 0 then
-        if not self:IsOurMacro(idx) then
-            self:Notify("A macro named \"" .. bar.name .. "\" exists but wasn't made by this addon; leaving it alone.")
-            return
-        end
-        local _, _, current = GetMacroInfo(idx)
-        if strtrim(current or "") ~= body then
-            idx = EditMacro(idx, bar.name, self:MacroIcon(bar), body) or idx
+    if idx and idx > 0 and MacroBarId(idx) == bar.id then return idx end
+    local numAccount, numCharacter = GetNumMacros()
+    local maxAccount = MAX_ACCOUNT_MACROS or 120
+    for i = 1, numAccount do
+        if MacroBarId(i) == bar.id then return i end
+    end
+    for i = maxAccount + 1, maxAccount + numCharacter do
+        if MacroBarId(i) == bar.id then return i end
+    end
+end
+
+-- EditMacro for the addon's own changes. The EditMacro hook below ignores these.
+function ns:WriteMacro(idx, name, icon, body)
+    self.writingMacro = true
+    local ok, result = pcall(EditMacro, idx, name, icon, body)
+    self.writingMacro = false
+    if not ok then error(result, 0) end
+    return result
+end
+
+-- Creates (if create is true) or updates the bar's macro: name, icon and text. Returns the macro index.
+function ns:SyncMacro(bar, create, force)
+    if InCombatLockdown() then self.pendingRefresh = true return end
+    local body, icon = self:MacroBody(bar), self:MacroIcon(bar)
+    local idx = self:FindBarMacro(bar)
+    if idx then
+        local name, _, current = GetMacroInfo(idx)
+        local stored = GetSelectedMacroIcon and GetSelectedMacroIcon(idx)
+        if force or name ~= bar.name or strtrim(current or "") ~= body
+            or (type(icon) == "number" and stored and stored ~= icon) then
+            idx = self:WriteMacro(idx, bar.name, icon, body) or idx
         end
         return idx
-    elseif create then
+    end
+    local other = GetMacroIndexByName(bar.name)
+    if other and other > 0 then
+        self:Notify("A macro named \"" .. bar.name .. "\" exists but wasn't made by this addon; leaving it alone.")
+        return
+    end
+    if create then
         local ok, scope = HasRoomForMacro(bar.perCharacter)
         if not ok then
             self:Notify("Your " .. scope .. " macro slots are full. Delete a macro and try again.")
             return
         end
-        return CreateMacro(bar.name, self:MacroIcon(bar), body, bar.perCharacter and true or nil)
+        return CreateMacro(bar.name, icon, body, bar.perCharacter and true or nil)
     end
+end
+
+-- The bar's own icon for its action button, or nil to use the first entry's icon and cooldown again.
+function ns:SetBarIcon(bar, icon)
+    if not self:CheckCombat() then return end
+    if IsQuestionMark(icon) then icon = nil end
+    if bar.icon == icon then return end
+    bar.icon = icon
+    self:SyncMacro(bar, false, true)
+    self:RefreshConfig()
+    self:Notify(icon and ("\"%s\" now has its own icon."):format(bar.name)
+        or ("\"%s\" shows its first entry's icon and cooldown again."):format(bar.name), "ok")
+end
+
+-- Text shown when hovering the bar's action button. Blank shows the first entry's tooltip.
+function ns:SetBarTooltip(bar, text)
+    text = strtrim(text or "")
+    if text == "" then text = nil end
+    if bar.tooltip == text then return end
+    bar.tooltip = text
+    self:RefreshConfig()
+end
+
+---------------------------------------------------------------------------
+-- Changes made to the addon's macros outside it, such as with Change Name/Icon in Blizzard's macro window
+---------------------------------------------------------------------------
+
+-- The bar whose macro was just changed by EditMacro(index, name, ...), and the macro's index and name.
+local function EditedBar(index, name)
+    local idx = index
+    if type(idx) == "string" then idx = GetMacroIndexByName(idx) end
+    if type(name) == "string" and name ~= "" and (type(idx) ~= "number" or GetMacroInfo(idx) ~= name) then
+        idx = GetMacroIndexByName(name) -- a rename re-sorts the macros, so the old index may be another macro now
+    end
+    if type(idx) ~= "number" or idx <= 0 then return end
+    local id = MacroBarId(idx)
+    return id and ns:GetBar(id), idx, (GetMacroInfo(idx))
+end
+
+-- Blizzard's macro window (or another addon) changed one of our macros:
+--  * a new icon becomes the bar's own icon; the "?" icon goes back to the first entry's icon
+--  * a new name renames the bar, if it's a valid bar name
+--  * changed text is put back, since the addon writes the macro's text
+function ns:OnMacroEdited(index, name, icon, body)
+    if self.writingMacro or not self.db or InCombatLockdown() then return end
+    local bar, _, macroName = EditedBar(index, name)
+    if not bar then return end
+
+    local changed, msg, level = false, nil, "ok"
+    if icon ~= nil then
+        icon = tonumber(icon) or icon
+        if IsQuestionMark(icon) then
+            if bar.icon then
+                bar.icon, changed = nil, true
+                msg = ("\"%s\" shows its first entry's icon and cooldown again."):format(bar.name)
+            end
+        elseif icon ~= self:MacroIcon(bar) then
+            bar.icon, changed = icon, true
+            msg = ("\"%s\" now has its own icon."):format(bar.name)
+        end
+    end
+    if macroName and macroName ~= bar.name then
+        changed = true
+        local valid, err = self:ValidateName(macroName, bar)
+        if valid then
+            bar.name = valid
+            msg = ("Renamed the bar to \"%s\"."):format(valid)
+        else
+            msg, level = err .. " Kept the name \"" .. bar.name .. "\".", "error"
+        end
+    end
+    if body ~= nil and strtrim(body) ~= self:MacroBody(bar) then
+        changed = true
+        msg, level = ("The addon writes the text of the macro \"%s\" and has put it back. Set its icon and "
+            .. "tooltip under Action button in the bar editor (/fbar)."):format(bar.name), "info"
+    end
+    if not changed then return end
+
+    -- Rewrite the macro on the next frame, after Blizzard's macro window has finished its own update
+    -- (and the icon picker has closed, so the bar editor is back to show the message).
+    C_Timer.After(0, function()
+        if InCombatLockdown() then
+            ns.pendingRefresh = true
+        else
+            ns:OnBarChanged(bar)
+            ns:RequestScan()
+        end
+        if msg then ns:Notify(msg, level) end
+    end)
+end
+
+hooksecurefunc("EditMacro", function(...) ns:OnMacroEdited(...) end)
+
+---------------------------------------------------------------------------
+-- Action button tooltip
+---------------------------------------------------------------------------
+
+-- A bar with its own tooltip text shows that, followed by a list of what's in the popup.
+-- A bar with its own icon but no tooltip text shows the first entry's tooltip (the macro has no #showtooltip).
+function ns:FillBarTooltip(tt, bar)
+    if bar.tooltip then
+        tt:SetText(bar.tooltip, 1, 1, 1, 1, true)
+        for _, e in ipairs(bar.entries) do
+            local name, icon = self:EntryInfo(e)
+            tt:AddLine(("|T%s:16:16:0:0:64:64:5:59:5:59|t %s"):format(icon, name), 1, 1, 1)
+        end
+        tt:Show()
+    elseif bar.entries[1] then
+        self:SetEntryTooltip(tt, bar.entries[1])
+    end
+end
+
+-- Blizzard's action buttons, and LibActionButton ones (Bartender4, ElvUI), show their tooltip with
+-- GameTooltip:SetAction(slot). Replace it when the slot holds one of our macros.
+local function OnSetActionTooltip(tt, slot)
+    if not ns.db or type(slot) ~= "number" or GetActionInfo(slot) ~= "macro" then return end
+    local bar = ns:GetBarByName(GetActionText(slot))
+    if bar and (bar.tooltip or bar.icon) then ns:FillBarTooltip(tt, bar) end
+end
+
+if GameTooltip and GameTooltip.SetAction then
+    hooksecurefunc(GameTooltip, "SetAction", function(tt, slot) pcall(OnSetActionTooltip, tt, slot) end)
 end
 
 -- Switch a bar's macro between account-wide and character-specific.
@@ -496,8 +671,8 @@ function ns:SetBarScope(bar, perCharacter)
     perCharacter = perCharacter and true or false
     if bar.perCharacter == perCharacter then return end
 
-    local idx = GetMacroIndexByName(bar.name)
-    if idx and idx > 0 and self:IsOurMacro(idx, bar) and IsCharacterMacro(idx) ~= perCharacter then
+    local idx = self:FindBarMacro(bar)
+    if idx and IsCharacterMacro(idx) ~= perCharacter then
         local ok, scope = HasRoomForMacro(perCharacter)
         if not ok then
             self:Notify("Your " .. scope .. " macro slots are full; can't move the macro.")

@@ -17,6 +17,7 @@ I've tried several addons like this one, but none felt polished, configurable or
 - **Up to 24 buttons per flyout**, with as many flyouts as you have macro slots
 - **Opens up, down, left or right**, as a single line or a grid with as many columns/rows as you want
 - **Anything you can drag**: spells, items, toys, mounts and your own macros
+- **Your own icon and tooltip** if you want them: give a flyout's button a generic icon and its own tooltip text, or let it show the first entry's icon and cooldown
 - **Shows cooldowns and item counts**, and tints buttons when you lack mana or can't use them, like the default bars
 - **Works in combat**: opening the flyout and casting from it are fully supported
 - **Sits next to the action button you clicked** and matches its size, on Blizzard bars, Bartender4 and ElvUI
@@ -31,13 +32,13 @@ Type **/fbar** and the editor opens next to Blizzard's macro window.
 2. Drag spells, items, toys, mounts or macros into its grid. You can also type a name or ID.
 3. Drag the flyout's icon onto your action bar.
 
-While the editor is open, your flyouts stay open, so you can see every change on your action bar as you make it. Drag to reorder, right-click to remove. The first entry sets the button's icon and cooldown.
+While the editor is open, your flyouts stay open, so you can see every change on your action bar as you make it. Drag to reorder, right-click to remove. The first entry sets the button's icon and cooldown, unless you give the flyout an icon of its own.
 
 The editor makes room for the spellbook and professions windows, so you can drag spells straight across.
 
 Good to know:
 - Flyouts can only be edited outside combat, a Blizzard restriction. Using them works in combat.
-- Each flyout uses one macro slot. The addon manages that macro's text, so don't edit it by hand.
+- Each flyout uses one macro slot. The addon writes that macro's text, so set the button's icon and tooltip in the editor instead of editing the macro.
 - **Upgrading from Forever Macro Dropdown?** This is the same addon under its new name. Your existing bars and macros carry over.
 
 The rest of this page is the full reference: every option, command and limit.
@@ -76,7 +77,7 @@ How the two windows go together:
 - Closing either one closes both, when they were opened together. If you opened `/macro` yourself, closing the editor leaves the macro window open.
 - If the editor was already open on its own before the macro window opened, it attaches while the macro window is open, then goes back to its own position.
 - Selecting one of the addon's macros in the macro window selects that bar in the editor.
-- **Change Name/Icon** in the macro window opens Blizzard's icon picker where the editor sits, so the editor steps aside while the picker is open and comes back when it closes.
+- **Change Name/Icon** in the macro window opens Blizzard's icon picker where the editor sits, so the editor steps aside while the picker is open and comes back when it closes. An icon picked there for one of the addon's macros becomes that bar's icon, and a new name renames the bar.
 - Other Blizzard windows (spellbook, professions, character, ...) open side by side with the macro window, and the editor moves to the right of the right-most one, clear of side tabs such as the professions window's. Nothing covers it, so you can drag spells and items straight into the grid.
 - If your screen is too narrow for everything side by side, drag the editor by its title bar to put it somewhere else. It stays there until you close it, and attaches again the next time it opens.
 - In combat the macro window can't be used, so the editor opens on its own.
@@ -94,12 +95,16 @@ How the two windows go together:
 
 Grid:
 - Drag an entry to another slot to reorder.
-- Shift-click an entry to make it first. The first entry (gold frame) sets the macro's icon and cooldown.
+- Shift-click an entry to make it first. The first entry (gold frame) sets the macro's icon and cooldown, unless the bar has its own icon.
 - Right-click removes an entry.
 
 The bar list shows each bar's icon, entry count and status: green check = on an action bar, yellow = macro exists but isn't on a visible bar, red = macro not created on this character yet. Hover a bar for details.
 
 Messages about what you just did (added, removed, errors) show in the editor under the grid. When the editor is closed they go to chat.
+
+Action button (the macro's button on your action bar):
+- **Icon**: **Change...** opens Blizzard's icon picker for the bar's macro. The bar keeps the icon you pick when you add, remove or reorder entries, and on every character. **Reset**, or picking the **?** icon, goes back to the first entry's icon. With its own icon, the button doesn't show the first entry's cooldown or item count.
+- **Tooltip**: text shown when you hover over the button, with a list of what's in the popup below it. Leave it blank to show the first entry's tooltip.
 
 Options per bar:
 - **Columns / Rows**: how many columns a vertical popup has (or rows, for a horizontal one). Entries fill the line nearest the action button first, then the popup grows in its direction. For example, opening up with 3 columns puts entries 1-3 in the bottom row, 4-6 above them, and so on. 1 = a single line.
@@ -110,7 +115,7 @@ Options per bar:
 - **Character only**: puts the macro in the character's macros instead of the General (account-wide) ones. Switching moves an existing macro and keeps it on the same action bar slots. Bars are saved account-wide. Each character that uses a character-only bar gets its own macro the first time you place it on that character.
 
 Managing bars:
-- **Rename** renames the bar and its macro. The macro stays on the same action bar slots.
+- **Rename** renames the bar and its macro. The macro stays on the same action bar slots. Renaming the macro with Change Name/Icon in the macro window renames the bar too.
 - **Duplicate** copies a bar's contents and settings under a new name ("Name 2").
 - **Delete** removes the bar and its macro (after a confirmation).
 - **Show Popup** / **Hide Popup** opens or closes the popup next to the macro's action button.
@@ -157,7 +162,7 @@ On login a single chat line shows the version and the two main commands. Turn it
 - **The popup opens in the middle of the screen.** The macro isn't on a visible action button, or the addon hasn't noticed yet. Put the macro on a bar and run `/fbar scan`.
 - **The bar list shows a red icon.** That character doesn't have the macro yet (for example a character-only bar on a new character). Drag the macro icon onto an action bar to create it.
 - **"A macro named X exists but wasn't made by this addon."** You have your own macro with that name. Rename the bar or your macro.
-- **I edited the macro text and my changes disappeared.** The addon manages the macro text and rewrites it. Put custom macros in the popup as macro entries instead.
+- **I edited the macro text and my changes disappeared.** The addon writes the macro text and puts it back. For your own icon or tooltip, use **Action button** in the editor. Put custom macros in the popup as macro entries.
 - **Show Popup, or right-clicking the minimap button, does nothing.** Check you're not in combat: the editor's buttons are disabled then, and the settings page can't open.
 - **The macro window didn't open with the editor.** You're in combat, or "Open the bar editor together with the macro window" is turned off in `/fbar settings`.
 
@@ -174,7 +179,9 @@ On the very first login after installing (no saved bars at all), the bar editor 
 - Each bar has a hidden secure button `FMDToggle<id>`. The macro is `/click FMDToggle<id>`, which runs a secure snippet to show or hide the popup. The popup's buttons are `SecureActionButtonTemplate` buttons.
 - The popup anchors to the action button that holds the macro, and its buttons match that button's size and scale. It supports Blizzard bars and LibActionButton bars (Bartender4, ElvUI). If the macro isn't on a visible bar, the popup opens near screen centre.
 - Bars can't be edited during combat (a Blizzard restriction). The editor shows "In combat - editing paused" and greys out. Changes made by events during combat are applied when combat ends.
-- The addon manages the macro text. Manual edits to the macro body are overwritten. The macro is `#showtooltip <first entry>` (for spells and items, which gives the icon and cooldown) followed by the `/click` line.
+- The addon writes the macro text. The macro is `#showtooltip <first entry>` (for spells and items, which gives the icon and cooldown) followed by the `/click` line. A bar with its own icon leaves out `#showtooltip`, since it would replace the macro's icon.
+- Changes made to a bar's macro outside the addon are caught by a post-hook on `EditMacro`: a new icon (from Change Name/Icon) becomes the bar's icon, a new name renames the bar, and edited text is put back. **Change...** in the editor selects the macro in the macro window and clicks Change Name/Icon for you.
+- A bar's own tooltip comes from a post-hook on `GameTooltip:SetAction`, which Blizzard's and LibActionButton's action buttons use to show their tooltips. It only changes the tooltip of buttons that hold one of the addon's macros, and only when that bar has its own tooltip or icon.
 - While the editor is open, each popup has an `fmd-editing` attribute set. The secure toggle then skips registering auto-hide, and auto-hide on an already open popup is cancelled with `SecureHandlerExecute`. It is re-armed when the editor closes.
 - Opening the editor loads `Blizzard_MacroUI` if needed and shows `MacroFrame` with `ShowUIPanel`. The editor attaches by hooking `MacroFrame`'s `OnShow`/`OnHide`. It is not itself a managed UI panel (that taints the panel layout code); instead it post-hooks `ShowUIPanel`, `HideUIPanel` and `UpdateUIPanelPositions` and anchors to the right-most window from `GetUIPanel("left"/"center"/"right"/"doublewide")`. It doesn't change the macro window itself, apart from adding a small button to its title bar.
 

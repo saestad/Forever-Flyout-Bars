@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.2.0 (in beta)
+
+Being tested as Beta files on CurseForge. Each beta adds to the one before.
+
+2.2.0-beta1:
+- Your own icon for a bar's button: **Change...** under the new *Action button* section of the editor opens Blizzard's icon picker for the bar's macro. The bar keeps that icon when you add, remove or reorder entries, and on every character. **Reset**, or picking the **?** icon, goes back to the first entry's icon. A button with its own icon doesn't show a cooldown.
+- Your own tooltip for a bar's button: type it under *Action button*. Hovering the button shows that text and a list of what's in the popup. Leave it blank to show the first entry's tooltip.
+- Changing a bar's macro in Blizzard's macro window now sticks: an icon picked with Change Name/Icon becomes the bar's icon, and a new name renames the bar. Edited macro text is put back right away, with a note saying where the icon and tooltip settings are.
+- Fixed: renaming a bar's macro in the macro window cut it off from the bar, so its popup opened in the middle of the screen.
+- The bar editor is a little taller, to fit the new section.
+
 ## 2.1.0
 
 - The addon folder is now `Flyout-Bars` (was `ForeverMacroDropdown`). The download also contains a small `ForeverMacroDropdown` folder ("Flyout Bars - old settings" in the AddOns list): it loads the bars saved by older versions, and Flyout Bars copies them over on the first login and says so in chat. Keep it enabled. It also stops an old copy of the addon from loading next to the new one.

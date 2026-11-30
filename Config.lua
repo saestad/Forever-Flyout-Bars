@@ -4,7 +4,7 @@ local ADDON, ns = ...
 
 local frame
 
-local WIDTH, HEIGHT = 660, 492
+local WIDTH, HEIGHT = 660, 566
 local LIST_W, ROW_H = 168, 32
 local GRID_COLS, SLOT, SLOT_GAP = 8, 40, 4
 
@@ -425,9 +425,13 @@ local function CreateSlot(parent, i)
         end
         ns:SetEntryTooltip(GameTooltip, e)
         GameTooltip:AddLine(" ")
-        if self.index == 1 then GameTooltip:AddLine("First entry: sets the macro's icon and cooldown.", 1, 0.82, 0, true) end
+        if self.index == 1 and not bar.icon then
+            GameTooltip:AddLine("First entry: sets the macro's icon and cooldown.", 1, 0.82, 0, true)
+        end
         GameTooltip:AddLine("Drag: move to another slot", 0.5, 0.8, 1)
-        if self.index > 1 then GameTooltip:AddLine("Shift-click: make first (macro icon)", 0.5, 0.8, 1) end
+        if self.index > 1 then
+            GameTooltip:AddLine(bar.icon and "Shift-click: make first" or "Shift-click: make first (macro icon)", 0.5, 0.8, 1)
+        end
         GameTooltip:AddLine("Right-click: remove", 0.5, 0.8, 1)
         GameTooltip:Show()
     end)
@@ -551,7 +555,7 @@ function ns:CreateConfig()
 
     local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 12, -52)
-    scroll:SetSize(LIST_W, 336)
+    scroll:SetSize(LIST_W, 410)
     local child = CreateFrame("Frame", nil, scroll)
     child:SetSize(LIST_W, 1)
     scroll:SetScrollChild(child)
@@ -562,9 +566,9 @@ function ns:CreateConfig()
     frame.listEmpty:SetPoint("TOP", scroll, "TOP", 0, -20)
     frame.listEmpty:SetJustifyH("CENTER")
 
-    CreateLabel(frame, "New bar", "GameFontNormalSmall"):SetPoint("TOPLEFT", 16, -398)
+    CreateLabel(frame, "New bar", "GameFontNormalSmall"):SetPoint("TOPLEFT", 16, -472)
     local newBox = CreateEditBox(frame, 112)
-    newBox:SetPoint("TOPLEFT", 22, -414)
+    newBox:SetPoint("TOPLEFT", 22, -488)
     newBox:SetMaxLetters(ns.MAX_NAME)
     AddPlaceholder(newBox, "Name (max " .. ns.MAX_NAME .. ")")
     frame.newBox = newBox
@@ -667,15 +671,67 @@ function ns:CreateConfig()
     frame.status:SetPoint("RIGHT", right, "RIGHT", 0, 0)
     frame.status:SetWordWrap(true)
 
-    -- layout section
-    CreateHeader(right, "Popup", -62)
+    -- action button section: the macro's icon and tooltip
+    CreateHeader(right, "Action button", -62)
 
-    CreateLabel(right, "Opens", "GameFontHighlight"):SetPoint("TOPLEFT", 0, -88)
+    CreateLabel(right, "Icon", "GameFontHighlight"):SetPoint("TOPLEFT", 0, -88)
+    local iconBtn = CreateButton(right, "Change...", 80)
+    iconBtn:SetPoint("TOPLEFT", 60, -84)
+    iconBtn:SetScript("OnClick", function()
+        local bar = SelectedBar()
+        if bar then ns:ChooseBarIcon(bar) end
+    end)
+    iconBtn:SetMotionScriptsWhileDisabled(true)
+    SetTooltip(iconBtn, "Change icon",
+        "Opens Blizzard's icon picker for this bar's macro. The bar keeps the icon you pick, also when you change the bar.",
+        "Pick the ? icon to use the first entry's icon again.")
+    local iconReset = CreateButton(right, "Reset", 60)
+    iconReset:SetPoint("LEFT", iconBtn, "RIGHT", 4, 0)
+    iconReset:SetScript("OnClick", function()
+        local bar = SelectedBar()
+        if bar then ns:SetBarIcon(bar, nil) end
+    end)
+    iconReset:SetMotionScriptsWhileDisabled(true)
+    SetTooltip(iconReset, "Reset icon", "Use the first entry's icon again. It also shows that entry's cooldown.")
+    frame.iconReset = iconReset
+    frame.iconState = CreateLabel(right, "", "GameFontDisableSmall")
+    frame.iconState:SetPoint("LEFT", iconReset, "RIGHT", 8, 0)
+    frame.iconState:SetPoint("RIGHT", right, "RIGHT")
+    frame.iconState:SetWordWrap(false)
+
+    CreateLabel(right, "Tooltip", "GameFontHighlight"):SetPoint("TOPLEFT", 0, -114)
+    local tipBox = CreateEditBox(right, 344)
+    tipBox:SetPoint("TOPLEFT", 66, -110)
+    tipBox:SetMaxLetters(80)
+    AddPlaceholder(tipBox, "Blank: the first entry's tooltip")
+    -- remember which bar is being edited, in case another bar is selected before the text is committed
+    tipBox:HookScript("OnEditFocusGained", function(self) self.barId = ns.selectedBarId end)
+    tipBox:HookScript("OnEditFocusLost", function(self)
+        local bar = ns:GetBar(self.barId or ns.selectedBarId or 0)
+        self.barId = nil
+        if bar then ns:SetBarTooltip(bar, self:GetText()) end
+        ns:RefreshConfig()
+    end)
+    tipBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    tipBox:SetScript("OnEscapePressed", function(self)
+        local bar = ns:GetBar(self.barId or ns.selectedBarId or 0)
+        self:SetText(bar and bar.tooltip or "")
+        self:ClearFocus()
+    end)
+    SetTooltip(tipBox, "Tooltip",
+        "Shown when you hover over the bar's action button, with a list of what's in the popup below it.",
+        "Leave blank to show the first entry's tooltip.")
+    frame.tooltipBox = tipBox
+
+    -- layout section
+    CreateHeader(right, "Popup", -136)
+
+    CreateLabel(right, "Opens", "GameFontHighlight"):SetPoint("TOPLEFT", 0, -162)
     frame.dirButtons = {}
     local prev
     for _, d in ipairs({ { "UP", "Up" }, { "DOWN", "Down" }, { "LEFT", "Left" }, { "RIGHT", "Right" } }) do
         local b = CreateSegment(right, d[2], 52)
-        if prev then b:SetPoint("LEFT", prev, "RIGHT", 2, 0) else b:SetPoint("TOPLEFT", 60, -84) end
+        if prev then b:SetPoint("LEFT", prev, "RIGHT", 2, 0) else b:SetPoint("TOPLEFT", 60, -158) end
         b:SetScript("OnClick", function() SetOption("direction", d[1]) ns:RefreshConfig() end)
         SetTooltip(b, "Open " .. d[2]:lower(), (d[1] == "UP" or d[1] == "DOWN") and "Vertical popup." or "Horizontal popup.")
         frame.dirButtons[d[1]] = b
@@ -683,21 +739,21 @@ function ns:CreateConfig()
     end
 
     frame.spacingBox = CreateStepper(right, 0, 20, function(v) SetOption("spacing", v) end)
-    frame.spacingBox:SetPoint("TOPRIGHT", -26, -85)
+    frame.spacingBox:SetPoint("TOPRIGHT", -26, -159)
     local spacingLabel = CreateLabel(right, "Spacing", "GameFontHighlight")
     spacingLabel:SetPoint("RIGHT", frame.spacingBox.minus, "LEFT", -8, 0)
     SetTooltip(frame.spacingBox, "Spacing", "Gap between the popup's buttons, in pixels.")
 
     frame.closeCheck = CreateCheck(right, "Close after use", function(on) SetOption("closeOnUse", on) end)
-    frame.closeCheck:SetPoint("TOPLEFT", -4, -112)
+    frame.closeCheck:SetPoint("TOPLEFT", -4, -186)
     SetTooltip(frame.closeCheck, "Close after use", "Hide the popup after you click one of its buttons.")
 
     frame.bgCheck = CreateCheck(right, "Background", function(on) SetOption("showBackground", on) end)
-    frame.bgCheck:SetPoint("TOPLEFT", 136, -112)
+    frame.bgCheck:SetPoint("TOPLEFT", 136, -186)
     SetTooltip(frame.bgCheck, "Background", "Show a dark backdrop and border behind the popup's buttons.")
 
     frame.hideBox = CreateStepper(right, 0, 30, function(v) SetOption("autoHide", v) end)
-    frame.hideBox:SetPoint("TOPRIGHT", -26, -113)
+    frame.hideBox:SetPoint("TOPRIGHT", -26, -187)
     local hideLabel = CreateLabel(right, "Auto-hide (s)", "GameFontHighlight")
     hideLabel:SetPoint("RIGHT", frame.hideBox.minus, "LEFT", -8, 0)
     SetTooltip(frame.hideBox, "Auto-hide",
@@ -707,10 +763,10 @@ function ns:CreateConfig()
         local bar = SelectedBar()
         if bar then ns:SetBarScope(bar, on) end
     end)
-    frame.charCheck:SetPoint("TOPLEFT", -4, -138)
+    frame.charCheck:SetPoint("TOPLEFT", -4, -212)
 
     frame.linesBox = CreateStepper(right, 1, 12, function(v) SetOption("lines", v) end)
-    frame.linesBox:SetPoint("TOPRIGHT", -26, -139)
+    frame.linesBox:SetPoint("TOPRIGHT", -26, -213)
     frame.linesLabel = CreateLabel(right, "Columns", "GameFontHighlight")
     frame.linesLabel:SetPoint("RIGHT", frame.linesBox.minus, "LEFT", -8, 0)
     frame.linesBox:HookScript("OnEnter", function(self)
@@ -731,16 +787,16 @@ function ns:CreateConfig()
         "Switching keeps the macro on the same action bar slots.")
 
     -- contents section
-    frame.contentsHeader = CreateHeader(right, "Contents", -172)
+    frame.contentsHeader = CreateHeader(right, "Contents", -246)
     local hint = CreateLabel(right, "Drag to reorder, right-click to remove, shift-click to make first.",
         "GameFontDisableSmall")
-    hint:SetPoint("TOPLEFT", 0, -190)
+    hint:SetPoint("TOPLEFT", 0, -264)
     hint:SetPoint("RIGHT", right, "RIGHT")
     hint:SetWordWrap(false) -- a second line would run into the grid
     frame.gridHint = hint
 
     local grid = CreateFrame("Button", nil, right)
-    grid:SetPoint("TOPLEFT", 0, -210)
+    grid:SetPoint("TOPLEFT", 0, -284)
     grid:SetSize(GRID_COLS * (SLOT + SLOT_GAP) + 2, 3 * (SLOT + SLOT_GAP) + 2)
     grid.bg = grid:CreateTexture(nil, "BACKGROUND")
     grid.bg:SetAllPoints()
@@ -757,7 +813,7 @@ function ns:CreateConfig()
 
     -- add by text
     local addBox = CreateEditBox(right, 180)
-    addBox:SetPoint("TOPLEFT", 6, -354)
+    addBox:SetPoint("TOPLEFT", 6, -428)
     AddPlaceholder(addBox, "Name, ID, or shift-click a link")
     frame.addBox = addBox
     local function Adder(kind)
@@ -788,7 +844,7 @@ function ns:CreateConfig()
 
     -- feedback line
     frame.feedback = CreateLabel(right, "", "GameFontHighlightSmall")
-    frame.feedback:SetPoint("TOPLEFT", 0, -382)
+    frame.feedback:SetPoint("TOPLEFT", 0, -456)
     frame.feedback:SetPoint("RIGHT", right, "RIGHT")
     frame.feedback:SetWordWrap(true)
 
@@ -825,7 +881,7 @@ function ns:CreateConfig()
         local bar = SelectedBar()
         if bar then StaticPopup_Show("FMD_DELETE_BAR", bar.name, nil, bar.id) end
     end)
-    frame.editButtons = { renameBtn, addSpell, addItem, addMacro, pickup, preview, dup, delete, newBtn }
+    frame.editButtons = { renameBtn, iconBtn, iconReset, addSpell, addItem, addMacro, pickup, preview, dup, delete, newBtn }
 
     -- cursor highlight for the grid
     local cursorWatcher = CreateFrame("Frame", nil, frame)
@@ -909,6 +965,9 @@ function ns:RefreshConfig()
     if not frame.spacingBox:HasFocus() then frame.spacingBox:SetText(tostring(bar.spacing)) end
     if not frame.linesBox:HasFocus() then frame.linesBox:SetText(tostring(bar.lines or 1)) end
     frame.linesLabel:SetText((bar.direction == "LEFT" or bar.direction == "RIGHT") and "Rows" or "Columns")
+    frame.iconState:SetText(bar.icon and "Its own icon." or "The first entry's icon and cooldown.")
+    frame.iconReset:SetEnabled(bar.icon ~= nil and not inCombat)
+    if not frame.tooltipBox:HasFocus() then frame.tooltipBox:SetText(bar.tooltip or "") end
 
     local n = #bar.entries
     frame.contentsHeader:SetText(("Contents  |cff808080%d / %d|r"):format(n, self.MAX_ENTRIES))
@@ -1174,6 +1233,38 @@ function ns:OpenConfig()
     end
     self:ApplyDock()
     frame:Raise()
+end
+
+-- Open Blizzard's icon picker (Change Name/Icon in the macro window) for the bar's macro. The EditMacro
+-- hook in Core.lua saves the icon picked there to the bar. If the macro window can't be driven like this
+-- (a game patch changed it, say), say how to do it by hand instead.
+function ns:ChooseBarIcon(bar)
+    if not self:CheckCombat() then return end
+    local idx = self:SyncMacro(bar, true) -- the macro has to exist on this character
+    if not idx or idx == 0 then return end
+
+    local mf = LoadMacroWindow()
+    local picker, editButton, selectedName = _G.MacroPopupFrame, _G.MacroEditButton, _G.MacroFrameSelectedMacroName
+    local opened = false
+    if mf and picker and editButton and selectedName then
+        if not mf:IsShown() then
+            ShowUIPanel(mf)
+            if mf:IsShown() then self.openedMacroWindow = true end
+        end
+        -- select the macro: General tab (1) for account-wide macros, the character's tab (2) otherwise
+        local selected = mf:IsShown() and pcall(function()
+            local tab = self.IsCharacterMacro(idx) and 2 or 1
+            if PanelTemplates_GetSelectedTab(mf) ~= tab then mf:ChangeTab(tab) end
+            mf:SelectMacro(idx - (mf.macroBase or 0), true)
+        end)
+        if selected and selectedName:GetText() == bar.name and editButton:IsEnabled() then
+            editButton:Click()
+            opened = picker:IsShown()
+        end
+    end
+    if not opened then
+        self:Notify(("Open the macro window (/macro), select \"%s\" and click Change Name/Icon."):format(bar.name), "info")
+    end
 end
 
 ---------------------------------------------------------------------------
