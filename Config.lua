@@ -18,6 +18,7 @@ local STATUS_INDICATOR = {
     placed   = READY_CHECK_READY_TEXTURE or "Interface\\RaidFrame\\ReadyCheck-Ready",
     unplaced = READY_CHECK_WAITING_TEXTURE or "Interface\\RaidFrame\\ReadyCheck-Waiting",
     missing  = READY_CHECK_NOT_READY_TEXTURE or "Interface\\RaidFrame\\ReadyCheck-NotReady",
+    nested   = READY_CHECK_READY_TEXTURE or "Interface\\RaidFrame\\ReadyCheck-Ready",
 }
 
 local function SelectedBar()
@@ -382,12 +383,16 @@ local function CreateListButton(i)
         if not bar then return end
         local status = ns:BarStatus(bar)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(bar.name, 1, 1, 1)
+        GameTooltip:SetText(ns:BarLabel(bar), 1, 1, 1)
         GameTooltip:AddLine(#bar.entries .. " entries, opens " .. bar.direction:lower(), nil, nil, nil, true)
         if status == "placed" then
             GameTooltip:AddLine("On your action bar.", 0.4, 1, 0.4)
         elseif status == "unplaced" then
             GameTooltip:AddLine("Not on a visible action bar.", 1, 0.82, 0.25)
+        elseif status == "nested" then
+            local names = {}
+            for _, parent in ipairs(ns:BarParents(bar)) do names[#names + 1] = ns:BarLabel(parent) end
+            GameTooltip:AddLine("Inside " .. table.concat(names, ", ") .. ".", 0.4, 1, 0.4, true)
         else
             GameTooltip:AddLine("Macro not created on this character yet.", 1, 0.4, 0.3)
         end
@@ -466,7 +471,7 @@ local function CreateSlot(parent, i)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if not e then
             GameTooltip:SetText("Empty slot", 1, 1, 1)
-            GameTooltip:AddLine("Drop a spell, item, toy, mount, macro, equipment set or transmog outfit here.", nil, nil, nil, true)
+            GameTooltip:AddLine("Drop a spell, item, toy, mount, macro, equipment set, transmog outfit or another bar here.", nil, nil, nil, true)
             GameTooltip:Show()
             return
         end
@@ -1171,7 +1176,7 @@ function ns:CreateConfig()
     delete:SetPoint("BOTTOMRIGHT", 0, 4)
     delete:SetScript("OnClick", function()
         local bar = SelectedBar()
-        if bar then StaticPopup_Show("FMD_DELETE_BAR", bar.name, nil, bar.id) end
+        if bar then StaticPopup_Show("FMD_DELETE_BAR", ns:BarLabel(bar), nil, bar.id) end
     end)
     frame.editButtons = { renameBtn, well, iconBtn, iconReset, addSpell, addItem, addMacro, addGear, pickup, preview, dup, delete, newBtn }
 
@@ -1209,21 +1214,23 @@ local STATUS_TEXT = {
     placed   = "|cff40ff40On your action bar.|r Click it to open the popup - it stays open while this window is open.",
     unplaced = "|cffffd040Not on a visible action bar.|r Drag the icon onto one.",
     missing  = "|cffff6040No macro on this character yet.|r Drag the icon onto an action bar to create it.",
+    nested   = "|cff40ff40Inside another bar.|r It opens from there. It can go on an action bar too.",
 }
 
 function ns:RefreshConfig()
     if not frame or not frame:IsShown() then return end
-    local bars = self.db.bars
+    local bars = self:Bars()
     local inCombat = InCombatLockdown()
 
-    if self.selectedBarId and not self:GetBar(self.selectedBarId) then self.selectedBarId = nil end
+    local selected = self.selectedBarId and self:GetBar(self.selectedBarId)
+    if not (selected and self:BarHere(selected)) then self.selectedBarId = nil end
     if not self.selectedBarId and bars[1] then self.selectedBarId = bars[1].id end
 
     for i, bar in ipairs(bars) do
         local b = frame.listButtons[i] or CreateListButton(i)
         local sel = bar.id == self.selectedBarId
         b.barId = bar.id
-        b.text:SetText(bar.name)
+        b.text:SetText(self:BarLabel(bar))
         b.sub:SetText(#bar.entries == 1 and "1 entry" or (#bar.entries .. " entries"))
         b.icon:SetTexture(self:BarIcon(bar))
         b.status:SetTexture(STATUS_INDICATOR[self:BarStatus(bar)])
@@ -1405,7 +1412,7 @@ local function SyncSelectionFromMacroWindow(force)
     local fs = _G.MacroFrameSelectedMacroName
     local name = fs and fs:GetText()
     if not name then return end
-    for _, bar in ipairs(ns.db.bars) do
+    for _, bar in ipairs(ns:Bars()) do
         if bar.name == name then
             ns.selectedBarId = bar.id
             ns:RefreshConfig()

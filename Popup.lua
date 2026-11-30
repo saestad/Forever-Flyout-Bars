@@ -36,6 +36,15 @@ local TOGGLE_SNIPPET = [[
     if popup:IsShown() then
         popup:Hide()
     else
+        -- back next to the action button: after opening inside another bar, the popup may sit there
+        if self:GetAttribute("fmd-anchored") then
+            local anchor = self:GetFrameRef("anchor")
+            if anchor then
+                popup:ClearAllPoints()
+                popup:SetPoint(self:GetAttribute("fmd-p1"), anchor, self:GetAttribute("fmd-p2"),
+                    self:GetAttribute("fmd-x"), self:GetAttribute("fmd-y"))
+            end
+        end
         popup:Show()
         local delay = popup:GetAttribute("fmd-autohide")
         -- no auto-hide while the config window is open, so the popup can be adjusted in place
@@ -60,10 +69,73 @@ local REARM_AUTOHIDE = [[
 
 -- Runs in the restricted environment after a popup button is clicked.
 -- The action itself fires on key-down or key-up depending on the ActionButtonUseKeyDown CVar;
--- the release always comes last, so we close on release.
+-- the release always comes last, so we close on release. A bar opened inside other bars closes
+-- those too.
 local CLOSE_AFTER_CLICK = [[
     if not down and self:GetAttribute("fmd-close") then
         owner:Hide()
+        local n = owner:GetAttribute("fmd-nparents") or 0
+        for i = 1, n do
+            local parent = owner:GetFrameRef("fmd-parent" .. i)
+            if parent then parent:Hide() end
+        end
+    end
+]]
+
+-- Bars in bars: runs in the restricted environment when a popup button holding another bar is clicked
+-- (so also in combat). Opens that bar next to the button, in its own direction, and keeps this one open.
+-- Only one inner bar is open at a time. With auto-hide, the two bars count as one area.
+local OPEN_NESTED = [[
+    if down or not self:GetAttribute("fmd-nested") then return end
+    local child = self:GetFrameRef("fmd-child")
+    if not child then return end
+    if child:IsShown() then
+        child:Hide()
+        return
+    end
+    local n = owner:GetAttribute("fmd-nchildren") or 0
+    for i = 1, n do
+        local other = owner:GetFrameRef("fmd-child" .. i)
+        if other and other ~= child then other:Hide() end
+    end
+    child:ClearAllPoints()
+    child:SetPoint(self:GetAttribute("fmd-p1"), self, self:GetAttribute("fmd-p2"),
+        self:GetAttribute("fmd-x"), self:GetAttribute("fmd-y"))
+    child:Show()
+    if not owner:GetAttribute("fmd-editing") then
+        local delay = owner:GetAttribute("fmd-autohide")
+        if delay and delay > 0 then
+            owner:RegisterAutoHide(delay)
+            owner:AddToAutoHide(child)
+            local anchor = owner:GetFrameRef("anchor")
+            if anchor then owner:AddToAutoHide(anchor) end
+        end
+        local childDelay = child:GetAttribute("fmd-autohide")
+        if childDelay and childDelay > 0 then
+            child:RegisterAutoHide(childDelay)
+            child:AddToAutoHide(owner)
+        end
+    end
+]]
+
+-- Closing a popup closes the bars opened inside it.
+local ON_HIDE = [[
+    self:ClearBindings()
+    local n = self:GetAttribute("fmd-nchildren") or 0
+    for i = 1, n do
+        local child = self:GetFrameRef("fmd-child" .. i)
+        if child then child:Hide() end
+    end
+]]
+
+-- Clicking the game world or pressing Escape closes the popup, and the bars it was opened inside.
+local CLOSER_CLICK = [[
+    local popup = self:GetFrameRef("popup")
+    popup:Hide()
+    local n = popup:GetAttribute("fmd-nparents") or 0
+    for i = 1, n do
+        local parent = popup:GetFrameRef("fmd-parent" .. i)
+        if parent then parent:Hide() end
     end
 ]]
 
@@ -232,6 +304,9 @@ function ns:CreatePopupButton(fr, i)
 
     b:SetScript("PostClick", function() end) -- give the wrapper a script to wrap
     SecureHandlerWrapScript(b, "PostClick", popup, CLOSE_AFTER_CLICK)
+    SecureHandlerWrapScript(b, "OnClick", popup, OPEN_NESTED)
+    -- out of combat, size an inner bar like this button before it opens (in combat it keeps its last size)
+    b:SetScript("PreClick", function(self) ns:SizeNestedTo(self) end)
 
     fr.buttons[i] = b
     return b
@@ -274,11 +349,11 @@ function ns:GetFrames(bar)
     closer:EnableMouse(true)
     closer:RegisterForClicks("AnyDown")
     SecureHandlerSetFrameRef(closer, "popup", popup)
-    closer:SetAttribute("_onclick", [[ self:GetFrameRef("popup"):Hide() ]])
+    closer:SetAttribute("_onclick", CLOSER_CLICK)
 
     popup:SetAttribute("fmd-closer", closer:GetName())
     popup:SetAttribute("_onshow", [[ self:SetBindingClick(true, "ESCAPE", self:GetAttribute("fmd-closer")) ]])
-    popup:SetAttribute("_onhide", [[ self:ClearBindings() ]])
+    popup:SetAttribute("_onhide", ON_HIDE)
 
     -- No size, so it's invisible; it exists only to be /clicked by the macro.
     local toggle = CreateFrame("Button", self.ToggleName(bar), UIParent, "SecureHandlerClickTemplate")
@@ -303,7 +378,13 @@ end
 
 local function ConfigureButton(b, e, bar)
     for _, attr in ipairs(ACTION_ATTRIBUTES) do b:SetAttribute(attr, nil) end
-    if e.type == "spell" then
+    b:SetAttribute("fmd-nested", nil) -- set again by LinkNested for bar entries
+    if e.type == "bar" then
+        -- no secure action: OPEN_NESTED opens the other bar, and the popup stays open
+        b:SetAttribute("fmd-close", nil)
+        b.entry = e
+        return
+    elseif e.type == "spell" then
         b:SetAttribute("type", "spell")
         -- the name casts the highest known rank; fall back to the ID
         b:SetAttribute("spell", ns.GetSpellName(e.id) or e.id)
@@ -352,7 +433,7 @@ end
 
 -- Rebuild the bars that hold outfits (see RefreshOutfitButtons). Waits for the end of combat if needed.
 function ns:RebuildOutfitBars()
-    for _, bar in ipairs(self.db.bars) do
+    for _, bar in ipairs(self:Bars()) do
         for _, e in ipairs(bar.entries) do
             if e.type == "outfit" then
                 self:BuildBar(bar)
@@ -412,18 +493,20 @@ function ns:BuildBar(bar)
     for i = n + 1, #fr.buttons do
         local b = fr.buttons[i]
         for _, attr in ipairs(ACTION_ATTRIBUTES) do b:SetAttribute(attr, nil) end
+        b:SetAttribute("fmd-nested", nil)
         b.entry = nil
         b:Hide()
     end
 
     self:ApplyAnchor(bar, fr.anchor) -- also lays out the buttons
+    self:LinkNested()
     if popup:IsShown() then self:UpdatePopupButtons(fr) end
     self:RequestScan()
 end
 
 function ns:BuildAll()
     if InCombatLockdown() then self.pendingRefresh = true return end
-    for _, bar in ipairs(self.db.bars) do self:BuildBar(bar) end
+    for _, bar in ipairs(self:Bars()) do self:BuildBar(bar) end
 end
 
 -- Frames can't be destroyed; a deleted bar's frames are emptied and left hidden.
@@ -433,10 +516,84 @@ function ns:ReleaseBar(id)
     fr.popup:Hide()
     for _, b in ipairs(fr.buttons) do
         for _, attr in ipairs(ACTION_ATTRIBUTES) do b:SetAttribute(attr, nil) end
+        b:SetAttribute("fmd-nested", nil)
         b.entry = nil
         b:Hide()
     end
+    fr.popup:SetAttribute("fmd-nchildren", 0)
+    fr.popup:SetAttribute("fmd-nparents", 0)
     self.frames[id] = nil
+end
+
+---------------------------------------------------------------------------
+-- Bars in bars: a popup button holding another bar opens that bar next to itself (OPEN_NESTED).
+-- The secure snippets need to know, per popup, which bars can open inside it ("fmd-child<n>") and
+-- which bars it can be opened inside ("fmd-parent<n>"), so closing one closes the others.
+-- Set up out of combat, whenever a bar is built or the anchors are scanned.
+---------------------------------------------------------------------------
+
+-- Size a bar's popup buttons like the given button (an action button, or a popup button it opens from).
+local function SizeTo(bar, fr, anchor)
+    local size, scale = DEFAULT_SIZE, 1
+    if anchor then
+        local w = anchor:GetWidth()
+        if w and w > 1 then
+            size = w
+            scale = anchor:GetEffectiveScale() / UIParent:GetEffectiveScale()
+        end
+    end
+    fr.popup:SetScale(scale)
+    LayoutBar(bar, fr, size)
+end
+ns.SizeBarTo = SizeTo
+
+function ns:LinkNested()
+    if InCombatLockdown() then self.pendingRefresh = true return end
+    local parents = {}
+    for _, bar in ipairs(self:Bars()) do
+        local fr = self.frames[bar.id]
+        if fr then
+            local n = 0
+            for i, e in ipairs(bar.entries) do
+                local b = fr.buttons[i]
+                local child = e.type == "bar" and self:GetBar(e.id)
+                if b and child and child.id ~= bar.id and self:BarHere(child) then
+                    local cfr = self:GetFrames(child)
+                    n = n + 1
+                    SecureHandlerSetFrameRef(fr.popup, "fmd-child" .. n, cfr.popup)
+                    SecureHandlerSetFrameRef(b, "fmd-child", cfr.popup)
+                    local a = ANCHORS[child.direction] or ANCHORS.UP
+                    b:SetAttribute("fmd-p1", a[1])
+                    b:SetAttribute("fmd-p2", a[2])
+                    b:SetAttribute("fmd-x", a[3])
+                    b:SetAttribute("fmd-y", a[4])
+                    b:SetAttribute("fmd-nested", true)
+                    parents[child.id] = parents[child.id] or {}
+                    tinsert(parents[child.id], fr.popup)
+                    -- only inside bars: size it like the button it opens from
+                    if not cfr.anchor then SizeTo(child, cfr, b) end
+                end
+            end
+            fr.popup:SetAttribute("fmd-nchildren", n)
+        end
+    end
+    for _, bar in ipairs(self:Bars()) do
+        local fr = self.frames[bar.id]
+        if fr then
+            local list = parents[bar.id] or {}
+            for i, popup in ipairs(list) do SecureHandlerSetFrameRef(fr.popup, "fmd-parent" .. i, popup) end
+            fr.popup:SetAttribute("fmd-nparents", #list)
+        end
+    end
+end
+
+-- PreClick of a popup button: out of combat, size the bar it opens like that button.
+function ns:SizeNestedTo(button)
+    if InCombatLockdown() then return end
+    local e = button.entry
+    local child = e and e.type == "bar" and self:GetBar(e.id)
+    local cfr = child and self.frames[child.id]
+    if cfr and not cfr.popup:IsShown() then SizeTo(child, cfr, button) end
 end
 
 ---------------------------------------------------------------------------
@@ -462,16 +619,7 @@ function ns:ApplyAnchor(bar, anchor)
     local popup = fr.popup
 
     -- Match the action button's size and on-screen scale (bar addons and Edit Mode "Icon Size" scale bars).
-    local size, scale = DEFAULT_SIZE, 1
-    if anchor then
-        local w = anchor:GetWidth()
-        if w and w > 1 then
-            size = w
-            scale = anchor:GetEffectiveScale() / UIParent:GetEffectiveScale()
-        end
-    end
-    popup:SetScale(scale)
-    LayoutBar(bar, fr, size)
+    ns.SizeBarTo(bar, fr, anchor)
 
     popup:ClearAllPoints()
     if anchor then
@@ -479,11 +627,18 @@ function ns:ApplyAnchor(bar, anchor)
         popup:SetPoint(a[1], anchor, a[2], a[3], a[4])
         SecureHandlerSetFrameRef(fr.toggle, "anchor", anchor)
         SecureHandlerSetFrameRef(popup, "anchor", anchor)
+        -- for TOGGLE_SNIPPET, to put the popup back here after it was opened inside another bar
+        fr.toggle:SetAttribute("fmd-anchored", true)
+        fr.toggle:SetAttribute("fmd-p1", a[1])
+        fr.toggle:SetAttribute("fmd-p2", a[2])
+        fr.toggle:SetAttribute("fmd-x", a[3])
+        fr.toggle:SetAttribute("fmd-y", a[4])
     else
         -- macro isn't on a visible action button: show near the middle of the screen
         popup:SetPoint("CENTER", UIParent, "CENTER", 0, 150)
         SecureHandlerSetFrameRef(fr.toggle, "anchor", popup)
         SecureHandlerSetFrameRef(popup, "anchor", popup)
+        fr.toggle:SetAttribute("fmd-anchored", nil)
     end
     fr.anchor = anchor
 end
@@ -508,7 +663,7 @@ end
 function ns:ScanAnchors()
     if InCombatLockdown() then self.pendingRefresh = true return end
     local byName, found = {}, {}
-    for _, bar in ipairs(self.db.bars) do byName[bar.name] = bar end
+    for _, bar in ipairs(self:Bars()) do byName[bar.name] = bar end
 
     if next(byName) then
         local function check(f)
@@ -532,9 +687,10 @@ function ns:ScanAnchors()
         end
     end
 
-    for _, bar in ipairs(self.db.bars) do
+    for _, bar in ipairs(self:Bars()) do
         self:ApplyAnchor(bar, found[bar.id])
     end
+    self:LinkNested() -- after the anchors: bars only inside other bars take the size of the button they open from
     self:RefreshConfig()
 end
 
@@ -601,6 +757,10 @@ clickWatcher:SetScript("OnEvent", function()
     end
     -- clicking the minimap button opens the config window: keep the popup so it can be edited
     if focus and focus == ns.minimapButton then return end
+    -- a click inside any open popup keeps them all: with bars in bars, the inner and outer bar are both open
+    for _, fr in pairs(ns.frames) do
+        if fr.popup:IsShown() and fr.popup:IsMouseOver() then return end
+    end
     for id, fr in pairs(ns.frames) do
         local popup = fr.popup
         if popup:IsShown() and not popup:IsMouseOver() and focus ~= ns.previewButton

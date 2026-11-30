@@ -166,6 +166,51 @@ function ns:GetBarByName(name)
     end
 end
 
+-- Bars are saved for the whole account. A character-specific bar (its macro is in the character's own
+-- macros) belongs to that character: bar.owner is "Name-Realm", and the bar only shows up there.
+local function CharKey()
+    local name, realm = UnitFullName("player")
+    if not name then return end
+    if not realm or realm == "" then
+        realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or GetRealmName()
+    end
+    return name .. "-" .. (realm or "")
+end
+ns.CharKey = CharKey
+
+-- Whether the bar is used on this character (see CharKey).
+function ns:BarHere(bar)
+    if not bar.perCharacter then return true end
+    local me = CharKey()
+    if not me then return true end
+    if bar.owner then return bar.owner == me end
+    -- a character-specific bar from before 2.3.0, without an owner: it belongs to the character whose own
+    -- macros hold its macro
+    local idx = self:FindBarMacro(bar)
+    if idx and IsCharacterMacro(idx) then
+        bar.owner = me
+        return true
+    end
+    return false
+end
+
+-- The bars used on this character, in order. self.db.bars also has other characters' own bars.
+function ns:Bars()
+    local list = {}
+    for _, bar in ipairs(self.db.bars) do
+        if self:BarHere(bar) then list[#list + 1] = bar end
+    end
+    return list
+end
+
+-- Character-specific bars from before 2.3.0 are claimed once the character's macros are loaded
+-- (see BarHere); build the ones that turn out to be this character's.
+function ns:ClaimCharacterBars()
+    for _, bar in ipairs(self.db.bars) do
+        if bar.perCharacter and not bar.owner and self:BarHere(bar) then self:BuildBar(bar) end
+    end
+end
+
 ---------------------------------------------------------------------------
 -- Entries
 ---------------------------------------------------------------------------
@@ -176,6 +221,7 @@ end
 --   { type = "macro",   name = macroName }
 --   { type = "equipset", name = setName }
 --   { type = "outfit",  id = outfitID, name = outfitName }   (id 0: show your equipped gear, no transmog)
+--   { type = "bar",     id = barID }   another bar, which opens next to this entry's button (bars in bars)
 
 local OutfitAPI = C_TransmogOutfitInfo
 local OUTFIT_CONSTS = (Constants and Constants.TransmogOutfitDataConsts) or {}
@@ -223,8 +269,18 @@ local function EquipmentSetName(nameOrID)
     if type(name) == "string" and name ~= "" then return name end
 end
 
+local infoDepth = 0 -- bars in bars: guards against a loop of bars (AddEntry refuses those anyway)
+
 function ns:EntryInfo(e)
-    if e.type == "spell" then
+    if e.type == "bar" then
+        local child = self:GetBar(e.id)
+        if not child then return "Deleted bar", self.QUESTION_ICON end
+        if infoDepth > 5 then return self:BarLabel(child), self.QUESTION_ICON end
+        infoDepth = infoDepth + 1
+        local ok, icon = pcall(self.BarIcon, self, child)
+        infoDepth = infoDepth - 1
+        return self:BarLabel(child), (ok and icon) or self.QUESTION_ICON
+    elseif e.type == "spell" then
         return GetSpellName(e.id) or ("Spell #" .. e.id), GetSpellIcon(e.id) or self.QUESTION_ICON
     elseif e.type == "item" or e.type == "toy" then
         return GetItemName(e.id) or ("Item #" .. e.id), GetItemIcon(e.id) or self.QUESTION_ICON
@@ -246,7 +302,18 @@ function ns:EntryInfo(e)
 end
 
 function ns:SetEntryTooltip(tt, e)
-    if e.type == "spell" then
+    if e.type == "bar" then
+        local child = self:GetBar(e.id)
+        tt:SetText(child and self:BarLabel(child) or "Deleted bar")
+        if child then
+            tt:AddLine("Flyout bar: click to open it here.", 1, 1, 1, true)
+            for _, ce in ipairs(child.entries) do
+                local name, icon = self:EntryInfo(ce)
+                tt:AddLine(("|T%s:16:16:0:0:64:64:5:59:5:59|t %s"):format(icon, name), 1, 1, 1)
+            end
+        end
+        tt:Show()
+    elseif e.type == "spell" then
         tt:SetSpellByID(e.id)
     elseif e.type == "toy" and tt.SetToyByItemID then
         tt:SetToyByItemID(e.id)
@@ -289,6 +356,15 @@ local function SameEntry(a, b)
     return a.type == b.type and a.id == b.id and a.name == b.name
 end
 
+-- The entry for a macro: one of this addon's bars becomes a bar entry (bars in bars), anything else a macro.
+function ns:MacroEntry(index)
+    local name, _, body = GetMacroInfo(index)
+    if not name then return end
+    local id = body and tonumber(body:match("/click FMDToggle(%d+)"))
+    if id and self:GetBar(id) then return { type = "bar", id = id } end
+    return { type = "macro", name = name }
+end
+
 function ns:ItemEntry(itemID)
     if PlayerHasToy and PlayerHasToy(itemID) then
         return { type = "toy", id = itemID }
@@ -321,8 +397,8 @@ function ns:EntryFromCursor()
             if spellID then return { type = "spell", id = spellID } end
         end
     elseif kind == "macro" then
-        local name = GetMacroInfo(a)
-        if name then return { type = "macro", name = name } end
+        local entry = self:MacroEntry(a) -- a bar's macro (from the bar list or an action bar) adds that bar
+        if entry then return entry end
     elseif kind == "equipmentset" then
         -- dragged from the Equipment Manager on the character window: the set's name (or ID)
         local name = EquipmentSetName(a)
@@ -363,7 +439,10 @@ function ns:EntryFromText(kind, text)
     end
     if kind == "macro" or kind == "auto" then
         local idx = GetMacroIndexByName(text)
-        if idx and idx > 0 then return { type = "macro", name = (GetMacroInfo(idx)) } end
+        if idx and idx > 0 then return self:MacroEntry(idx) end
+        -- a bar's name works even where its macro doesn't exist (a character macro on another character)
+        local bar = self:GetBarByName(text)
+        if bar then return { type = "bar", id = bar.id } end
         if kind == "macro" then return nil, "No macro named " .. text end
     end
     if kind == "auto" then
@@ -377,11 +456,15 @@ end
 
 function ns:AddEntry(bar, entry, pos)
     if not self:CheckCombat() then return end
-    if entry.type == "macro" then
-        -- another bar's macro: its popup can't open next to a popup button yet (bars in bars: 2.3.0)
-        local idx = GetMacroIndexByName(entry.name)
-        if idx and idx > 0 and self:IsOurMacro(idx) then
-            self:Notify("Bars can't be put inside other bars yet. That's planned for version 2.3.0.")
+    if entry.type == "bar" then
+        local child = self:GetBar(entry.id)
+        if not (child and self:BarHere(child)) then return end -- another character's own bar
+        if child.id == bar.id then
+            self:Notify("A bar can't be put inside itself.")
+            return
+        end
+        if self:BarContains(child, bar.id) then
+            self:Notify(("\"%s\" is already inside \"%s\", so it can't hold it too."):format(self:BarLabel(bar), self:BarLabel(child)))
             return
         end
     end
@@ -400,6 +483,35 @@ function ns:AddEntry(bar, entry, pos)
     self:OnBarChanged(bar)
     self:Notify("Added " .. (self:EntryInfo(entry)) .. ".", "ok")
     return true
+end
+
+-- Whether the bar holds the bar with this id, directly or inside one of its own bars.
+function ns:BarContains(bar, id, seen)
+    seen = seen or {}
+    if seen[bar.id] then return false end
+    seen[bar.id] = true
+    for _, e in ipairs(bar.entries) do
+        if e.type == "bar" then
+            if e.id == id then return true end
+            local child = self:GetBar(e.id)
+            if child and self:BarContains(child, id, seen) then return true end
+        end
+    end
+    return false
+end
+
+-- The bars that hold this bar as an entry.
+function ns:BarParents(bar)
+    local list = {}
+    for _, other in ipairs(self:Bars()) do
+        for _, e in ipairs(other.entries) do
+            if e.type == "bar" and e.id == bar.id then
+                list[#list + 1] = other
+                break
+            end
+        end
+    end
+    return list
 end
 
 -- The index of an entry like this one on the bar, or nil.
@@ -500,11 +612,11 @@ function ns:SetButtonEntry(bar, index, keep)
             return
         end
         bar.buttonEntry = nil
-        msg = ("\"%s\" shows its first entry's icon and cooldown again."):format(bar.name)
+        msg = ("\"%s\" shows its first entry's icon and cooldown again."):format(self:BarLabel(bar))
     else
         bar.buttonEntry = { type = e.type, id = e.id, name = e.name }
         bar.icon = nil
-        msg = ("\"%s\" shows the icon and cooldown of %s."):format(bar.name, name)
+        msg = ("\"%s\" shows the icon and cooldown of %s."):format(self:BarLabel(bar), name)
     end
     self:SyncMacro(bar, false, true)
     self:RefreshConfig()
@@ -547,9 +659,39 @@ function ns:IsOurMacro(index, bar)
     return body:find("/click FMDToggle%d") ~= nil
 end
 
+-- A bar without a name: its macro, and so the action button, shows no name. The addon finds a bar's
+-- macro by name, so names stay unique: a blank name is stored as one or more spaces, the fewest that no
+-- other bar or macro uses (up to MAX_NAME, so 16 bars without a name).
+local function IsBlankName(name)
+    return type(name) == "string" and strtrim(name) == ""
+end
+ns.IsBlankName = IsBlankName
+
+local function BlankName(self, ignoreBar)
+    if ignoreBar and IsBlankName(ignoreBar.name) then return ignoreBar.name end -- keep the one it has
+    for n = 1, self.MAX_NAME do
+        local name = string.rep(" ", n)
+        local taken = false
+        for _, b in ipairs(self.db.bars) do
+            if b ~= ignoreBar and b.name == name then taken = true break end
+        end
+        local idx = not taken and GetMacroIndexByName(name)
+        if not taken and not (idx and idx > 0 and not self:IsOurMacro(idx)) then return name end
+    end
+end
+
+-- The bar's name as shown in the editor and in messages: "(no name)" for a bar without one.
+function ns:BarLabel(bar)
+    return IsBlankName(bar.name) and "(no name)" or bar.name
+end
+
 function ns:ValidateName(name, ignoreBar)
-    name = strtrim(name or "")
-    if name == "" then return nil, "Enter a name for the bar." end
+    if IsBlankName(name or "") then
+        local blank = BlankName(self, ignoreBar)
+        if blank then return blank end
+        return nil, ("At most %d bars can be without a name."):format(self.MAX_NAME)
+    end
+    name = strtrim(name)
     if #name > self.MAX_NAME then return nil, "Names can be at most " .. self.MAX_NAME .. " characters (macro name limit)." end
     for _, b in ipairs(self.db.bars) do
         if b ~= ignoreBar and b.name:lower() == name:lower() then
@@ -596,6 +738,7 @@ function ns:DuplicateBar(src)
     for i, e in ipairs(src.entries) do bar.entries[i] = { type = e.type, id = e.id, name = e.name } end
     local pick = src.buttonEntry
     if pick then bar.buttonEntry = { type = pick.type, id = pick.id, name = pick.name } end
+    if bar.perCharacter then bar.owner = CharKey() end
     tinsert(self.db.bars, bar)
 
     self:BuildBar(bar)
@@ -634,8 +777,11 @@ end
 -- Second return: the macro index, if any.
 function ns:BarStatus(bar)
     local idx = GetMacroIndexByName(bar.name)
-    if not idx or idx == 0 then return "missing" end
-    if self:IsBarOnActionBar(bar) then return "placed", idx end
+    if idx == 0 then idx = nil end
+    if idx and self:IsBarOnActionBar(bar) then return "placed", idx end
+    -- inside another bar: it opens from there, so it doesn't need its own action button
+    if #self:BarParents(bar) > 0 then return "nested", idx end
+    if not idx then return "missing" end
     return "unplaced", idx
 end
 
@@ -649,6 +795,21 @@ function ns:DeleteBar(id)
             self:ReleaseBar(id)
             break
         end
+    end
+    -- take it out of the bars that held it
+    for _, other in ipairs(self.db.bars) do
+        local changed = false
+        for j = #other.entries, 1, -1 do
+            local e = other.entries[j]
+            if e.type == "bar" and e.id == id then
+                tremove(other.entries, j)
+                changed = true
+            end
+        end
+        if other.buttonEntry and other.buttonEntry.type == "bar" and other.buttonEntry.id == id then
+            other.buttonEntry = nil
+        end
+        if changed then self:OnBarChanged(other) end
     end
     if self.selectedBarId == id then self.selectedBarId = nil end
     self:RefreshConfig()
@@ -676,11 +837,11 @@ function ns:MacroBody(bar)
 end
 
 -- The macro's icon: the bar's own icon, or that of a button entry that #showtooltip can't show
--- (a macro, equipment set or outfit). "?" lets #showtooltip pick the icon.
+-- (a macro, equipment set, outfit or bar). "?" lets #showtooltip pick the icon.
 function ns:MacroIcon(bar)
     if bar.icon then return bar.icon end
     local e = self:ButtonEntry(bar)
-    if e and (e.type == "macro" or e.type == "equipset" or e.type == "outfit") then
+    if e and (e.type == "macro" or e.type == "equipset" or e.type == "outfit" or e.type == "bar") then
         local _, icon = self:EntryInfo(e)
         if icon and icon ~= self.QUESTION_ICON then return icon end
     end
@@ -764,8 +925,8 @@ function ns:SetBarIcon(bar, icon)
     if not icon then bar.buttonEntry = nil end
     self:SyncMacro(bar, false, true)
     self:RefreshConfig()
-    self:Notify(icon and ("\"%s\" now has its own icon."):format(bar.name)
-        or ("\"%s\" shows its first entry's icon and cooldown again."):format(bar.name), "ok")
+    self:Notify(icon and ("\"%s\" now has its own icon."):format(self:BarLabel(bar))
+        or ("\"%s\" shows its first entry's icon and cooldown again."):format(self:BarLabel(bar)), "ok")
 end
 
 -- Text shown when hovering the bar's action button. Blank shows the first entry's tooltip.
@@ -809,12 +970,12 @@ function ns:OnMacroEdited(index, name, icon, body)
             if bar.icon then
                 bar.icon, changed = nil, true
                 local e = self:ButtonEntry(bar)
-                msg = ("\"%s\" shows the icon and cooldown of %s again."):format(bar.name,
+                msg = ("\"%s\" shows the icon and cooldown of %s again."):format(self:BarLabel(bar),
                     e and (self:EntryInfo(e)) or "its first entry")
             end
         elseif icon ~= self:MacroIcon(bar) then
             bar.icon, changed = icon, true
-            msg = ("\"%s\" now has its own icon."):format(bar.name)
+            msg = ("\"%s\" now has its own icon."):format(self:BarLabel(bar))
         end
     end
     if macroName and macroName ~= bar.name then
@@ -830,7 +991,7 @@ function ns:OnMacroEdited(index, name, icon, body)
     if body ~= nil and strtrim(body) ~= self:MacroBody(bar) then
         changed = true
         msg, level = ("The addon writes the text of the macro \"%s\" and has put it back. Set its icon and "
-            .. "tooltip under Action button in the bar editor (/fbar)."):format(bar.name), "info"
+            .. "tooltip under Action button in the bar editor (/fbar)."):format(self:BarLabel(bar)), "info"
     end
     if not changed then return end
 
@@ -904,6 +1065,7 @@ function ns:SetBarScope(bar, perCharacter)
         end
 
         bar.perCharacter = perCharacter
+        bar.owner = perCharacter and CharKey() or nil
         DeleteMacro(idx)
         local newIdx = CreateMacro(bar.name, self:MacroIcon(bar), self:MacroBody(bar), perCharacter or nil)
         if newIdx then
@@ -916,16 +1078,18 @@ function ns:SetBarScope(bar, perCharacter)
         end
     else
         bar.perCharacter = perCharacter
+        bar.owner = perCharacter and CharKey() or nil
     end
 
-    self:Notify(("Macro \"%s\" is now %s."):format(bar.name, perCharacter and "character-specific" or "account-wide"), "ok")
+    self:Notify(("\"%s\" is now %s."):format(self:BarLabel(bar), perCharacter
+        and "only on this character" or "on all your characters"), "ok")
     self:RequestScan()
     self:RefreshConfig()
 end
 
 function ns:SyncAllMacros()
     if InCombatLockdown() then self.pendingRefresh = true return end
-    for _, bar in ipairs(self.db.bars) do self:SyncMacro(bar, false) end
+    for _, bar in ipairs(self:Bars()) do self:SyncMacro(bar, false) end
 end
 
 function ns:PickupBarMacro(bar)
@@ -1007,6 +1171,7 @@ events:SetScript("OnEvent", function(self, event, arg1)
         ns:RefreshConfig()
     elseif event == "PLAYER_ENTERING_WORLD" then
         -- (not on UPDATE_MACROS: our own EditMacro calls fire that event)
+        ns:ClaimCharacterBars()
         ns:SyncAllMacros()
         ns:RebuildOutfitBars() -- outfit data may not have been loaded yet when the bars were built at login
         ns:RequestScan()
@@ -1057,14 +1222,14 @@ SlashCmdList.FOREVERMACRODROPDOWN = function(msg)
         local bar = ns:CreateBar(rest)
         if bar then
             ns.selectedBarId = bar.id
-            ns:Print("Created bar \"" .. bar.name .. "\". Open /fbar to add spells and items.")
+            ns:Print("Created bar \"" .. ns:BarLabel(bar) .. "\". Open /fbar to add spells and items.")
         end
     elseif cmd == "list" then
-        if #ns.db.bars == 0 then ns:Print("No bars yet.") end
+        if #ns:Bars() == 0 then ns:Print("No bars yet.") end
         local statusText = { placed = "on action bar", unplaced = "not on a visible bar", missing = "macro missing" }
-        for _, bar in ipairs(ns.db.bars) do
+        for _, bar in ipairs(ns:Bars()) do
             local horizontal = bar.direction == "LEFT" or bar.direction == "RIGHT"
-            ns:Print(("%s - %d entries, opens %s in %d %s, %s"):format(bar.name, #bar.entries, bar.direction:lower(),
+            ns:Print(("%s - %d entries, opens %s in %d %s, %s"):format(ns:BarLabel(bar), #bar.entries, bar.direction:lower(),
                 bar.lines, horizontal and (bar.lines == 1 and "row" or "rows") or (bar.lines == 1 and "column" or "columns"),
                 statusText[ns:BarStatus(bar)]))
         end

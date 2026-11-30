@@ -22,7 +22,8 @@ I've tried several addons like this one, but none felt polished, configurable or
 - **Works in combat**: opening the flyout and casting from it are fully supported
 - **Sits next to the action button you clicked** and matches its size, on Blizzard bars, Bartender4 and ElvUI
 - **Closes the way you'd expect**: click the button again, press Escape, or click anywhere else. Optional auto-hide and close-after-use.
-- **Account-wide or per character**: each flyout can be a general or character-specific macro
+- **Account-wide or per character**: each flyout can be on all your characters or only one
+- **Bars inside bars**: put a flyout inside another one, and it opens next to its button
 
 ## Easy to set up
 
@@ -110,7 +111,15 @@ Transmog outfits:
 - Clicking an outfit in the popup switches to it, like an outfit on your action bar. Clicking the outfit you're already wearing takes it off, as in Blizzard's outfit list. The outfit you're wearing is highlighted, and the button shows the outfit swap cooldown.
 - An outfit this character doesn't have (looked up by name on other characters) is greyed out.
 
-The bar list shows each bar's icon, entry count and status: green check = on an action bar, yellow = macro exists but isn't on a visible bar, red = macro not created on this character yet. Hover a bar for details.
+Bars inside bars:
+- Drag a bar from the bar list (or its macro) into another bar's grid, or type its name. Clicking it in the popup opens that bar next to the button, in that bar's own direction, and the outer bar stays open. This also works in combat.
+- Clicking it again closes the inner bar. Only one inner bar is open at a time. Closing the outer bar closes the inner one, and clicking the game world or pressing Escape closes both.
+- Set the inner bar's direction so it doesn't cover the outer bar: for a bar that opens up, an inner bar opening left or right works well.
+- With **Close after use** on the inner bar, using one of its buttons closes both bars.
+- A bar can't hold itself, or a bar that holds it. Deleting a bar removes it from the bars it was in.
+- A bar that's only inside other bars doesn't need its own action button. The bar list shows it with a green check, as "inside another bar".
+
+The bar list shows each bar's icon, entry count and status: green check = on an action bar or inside another bar, yellow = macro exists but isn't on a visible bar, red = macro not created on this character yet. Hover a bar for details.
 
 Messages about what you just did (added, removed, errors) show in the editor under the grid. When the editor is closed they go to chat.
 
@@ -124,10 +133,10 @@ Options per bar:
 - **Close after use**: hides the popup after you click one of its buttons.
 - **Background**: dark backdrop and border behind the popup.
 - **Auto-hide**: closes the popup after the mouse has been away from it for N seconds (0 = off).
-- **Character only**: puts the macro in the character's macros instead of the General (account-wide) ones. Switching moves an existing macro and keeps it on the same action bar slots. Bars are saved account-wide. Each character that uses a character-only bar gets its own macro the first time you place it on that character.
+- **Character only**: the bar belongs to this character. It only shows up and works here, and its macro goes in the character's macros instead of the General (account-wide) ones. Switching moves an existing macro and keeps it on the same action bar slots. A character-only bar from before 2.3.0 is claimed by the character that has its macro.
 
 Managing bars:
-- **Rename** renames the bar and its macro. The macro stays on the same action bar slots. Renaming the macro with Change Name/Icon in the macro window renames the bar too.
+- **Rename** renames the bar and its macro. Leave the name empty for no name on the action button: the bar is listed as "(no name)". The macro then gets a name of only spaces, which keeps it unique, so up to 16 bars can be without a name. The macro stays on the same action bar slots. Renaming the macro with Change Name/Icon in the macro window renames the bar too.
 - **Duplicate** copies a bar's contents and settings under a new name ("Name 2").
 - **Delete** removes the bar and its macro (after a confirmation).
 - **Show Popup** / **Hide Popup** opens or closes the popup next to the macro's action button.

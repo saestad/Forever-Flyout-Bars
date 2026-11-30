@@ -7,6 +7,7 @@ local STATUS_TEXT = {
     placed   = "|cff40ff40on action bar|r",
     unplaced = "|cffffd040not on a visible bar|r",
     missing  = "|cffff6040macro missing|r",
+    nested   = "|cff40ff40inside another bar|r",
 }
 
 ---------------------------------------------------------------------------
@@ -15,7 +16,7 @@ local STATUS_TEXT = {
 
 function ns:FillLauncherTooltip(tt, showDragHint)
     tt:SetText(self.TITLE .. (self.VERSION ~= "" and ("  |cff808080v" .. self.VERSION .. "|r") or ""), 1, 1, 1)
-    local bars = self.db and self.db.bars or {}
+    local bars = self.db and self:Bars() or {}
     if #bars == 0 then
         tt:AddLine("No bars yet.", 0.6, 0.6, 0.6)
     else
@@ -24,7 +25,7 @@ function ns:FillLauncherTooltip(tt, showDragHint)
                 tt:AddLine(("...and %d more"):format(#bars - 12), 0.6, 0.6, 0.6)
                 break
             end
-            tt:AddDoubleLine(("|T%s:14:14:0:0:64:64:5:59:5:59|t %s"):format(self:BarIcon(bar), bar.name),
+            tt:AddDoubleLine(("|T%s:14:14:0:0:64:64:5:59:5:59|t %s"):format(self:BarIcon(bar), self:BarLabel(bar)),
                 STATUS_TEXT[self:BarStatus(bar)], 1, 1, 1)
         end
     end
@@ -294,9 +295,9 @@ function panel:Refresh()
     loginCheck:SetChecked(ns.db.loginMessage ~= false)
     dockCheck:SetChecked(ns.db.dockToMacro ~= false)
     local lines = {}
-    for _, bar in ipairs(ns.db.bars) do
+    for _, bar in ipairs(ns:Bars()) do
         lines[#lines + 1] = ("|T%s:16:16:0:0:64:64:5:59:5:59|t  %s  |cff808080(%d entries)|r  %s"):format(
-            ns:BarIcon(bar), bar.name, #bar.entries, STATUS_TEXT[ns:BarStatus(bar)])
+            ns:BarIcon(bar), ns:BarLabel(bar), #bar.entries, STATUS_TEXT[ns:BarStatus(bar)])
     end
     barsText:SetText(#lines > 0 and table.concat(lines, "\n") or "|cff808080None yet. Click \"Open Bar Editor\" to create one.|r")
 end
