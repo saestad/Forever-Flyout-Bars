@@ -561,34 +561,54 @@ end
 local function UpdateIconSearch()
     if not search.index then return end
     local text = strtrim(search.box:GetText() or "")
-    local results, total = ns:SearchIcons(search.index, text, #search.buttons)
-    for i, b in ipairs(search.buttons) do
-        b.item = results[i]
-        if b.item then
-            b.icon:SetTexture(b.item.icon)
+    -- ask for a few extra: spell icons the game can't draw are skipped below
+    local results, total = ns:SearchIcons(search.index, text, #search.buttons + 40)
+    local shown = 0
+    for _, item in ipairs(results) do
+        if shown == #search.buttons then break end
+        -- spells from unreleased content can point at an icon file that was never shipped (a green
+        -- square); SetTexture returns false for a file it can't load
+        if item.source ~= "Spell" or search.probe:SetTexture(item.icon) ~= false then
+            shown = shown + 1
+            local b = search.buttons[shown]
+            b.item = item
+            b.icon:SetTexture(item.icon)
             b:Show()
         else
-            b:Hide()
+            total = total - 1
         end
     end
-    local scanned, progress = ns:SpellScanProgress()
-    search.scanText:SetText(scanned and "" or ("Reading all spells: %d%%"):format(progress * 100))
-    if text == "" then
-        search.footer:SetText("Type to search all spells, and your gear, bags, macros, toys and mounts.")
-    elseif total == 0 then
-        search.footer:SetText("Nothing found. Try a spell or item ID, or an icon file name.")
-    elseif total > #results then
-        search.footer:SetText(("Showing %d of %d. Type more to narrow it down."):format(#results, total))
-    else
-        search.footer:SetText(total == 1 and "1 icon" or (total .. " icons"))
+    for i = shown + 1, #search.buttons do
+        search.buttons[i].item = nil
+        search.buttons[i]:Hide()
     end
+
+    local scanned, progress = ns:SpellScanProgress()
+    local msg, font = nil, "GameFontNormalSmall"
+    if not scanned then
+        msg = ("Reading all spells in the game: %d%%. More results appear as it goes."):format(progress * 100)
+    elseif text == "" then
+        msg = "Showing your own spells, items, toys and mounts. Type to search every spell and mount in the game, "
+            .. "or an item or icon ID."
+    else
+        font = "GameFontDisableSmall"
+        if total <= 0 then
+            msg = "Nothing found. Try a spell or item ID, or an icon file name."
+        elseif total > shown then
+            msg = ("Showing %d of %d. Type more to narrow it down."):format(shown, total)
+        else
+            msg = total == 1 and "1 icon" or (total .. " icons")
+        end
+    end
+    search.footer:SetFontObject(font)
+    search.footer:SetText(msg)
 end
 
 local function CreateIconSearch()
     search = CreateFrame("Frame", nil, frame)
     local gridW = SEARCH_COLS * (SEARCH_SIZE + SEARCH_GAP) - SEARCH_GAP
     local gridH = SEARCH_ROWS * (SEARCH_SIZE + SEARCH_GAP) - SEARCH_GAP
-    search:SetSize(gridW + 20, gridH + 94)
+    search:SetSize(gridW + 20, gridH + 106) -- room for a two-line footer
     search:SetPoint("TOPLEFT", frame.iconWell, "BOTTOMLEFT", -66, -6) -- left edge of the editor's right side
     search:SetFrameLevel(frame:GetFrameLevel() + 100)
     search:EnableMouse(true) -- clicks don't go through to the editor underneath
@@ -601,8 +621,11 @@ local function CreateIconSearch()
     local close = CreateFrame("Button", nil, search, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
     close:SetScript("OnClick", CloseIconSearch)
-    search.scanText = CreateLabel(search, "", "GameFontDisableSmall")
-    search.scanText:SetPoint("RIGHT", close, "LEFT", -4, 0)
+    -- invisible texture, only used to check whether an icon file can be loaded
+    search.probe = search:CreateTexture(nil, "BACKGROUND")
+    search.probe:SetSize(1, 1)
+    search.probe:SetPoint("TOPLEFT")
+    search.probe:SetAlpha(0)
 
     -- while all spells are being read (the first time the search opens), show the progress and
     -- refresh the results now and then, and once more when it's done
@@ -662,9 +685,9 @@ local function CreateIconSearch()
     end
 
     search.footer = CreateLabel(search, "", "GameFontDisableSmall")
-    search.footer:SetPoint("BOTTOMLEFT", 10, 10)
+    search.footer:SetPoint("TOPLEFT", 10, -64 - gridH - 8)
     search.footer:SetPoint("RIGHT", search, "RIGHT", -10, 0)
-    search.footer:SetWordWrap(false)
+    search.footer:SetWordWrap(true)
 
     search:SetScript("OnHide", function(self) self.index = nil end) -- the next open collects again
     frame:HookScript("OnHide", CloseIconSearch)

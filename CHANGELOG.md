@@ -4,6 +4,11 @@
 
 Being tested as Beta and Alpha files on CurseForge. Each one adds to the one before.
 
+2.2.0-alpha9:
+- Icon search: the progress of reading all spells now shows under the icons, where it's easier to see. With nothing typed, the text there says what's listed (your own spells, items, toys and mounts) and that typing searches every spell in the game.
+- Icon search: spells from unreleased content whose icon file isn't in the game (green squares) are left out, if the game reports them as missing.
+- Icon search: reading all spells skips a spell that gives an error, instead of stopping there.
+
 2.2.0-alpha8:
 - Drag an entry from the grid onto the big macro icon at the top to use it for the button, the same as dropping it on the icon slot or ctrl-clicking it. The icon frame turns gold while you're over it.
 - A bar can't be put inside another bar any more: its popup opened in the middle of the screen. Bars inside bars are planned for 2.3.0.

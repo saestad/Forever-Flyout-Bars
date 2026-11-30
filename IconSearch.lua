@@ -166,6 +166,7 @@ local function ScanStep()
     local start = debugprofilestop()
     local id = spells.nextID
     while id <= MAX_SPELL_ID do
+        spells.nextID = id -- if this spell errors, the next step goes on after it
         local name = getName(id)
         if name and name ~= "" and not IsJunk(name) then
             local icon = getIcon(id)
@@ -189,10 +190,17 @@ local function ScanStep()
     if id > MAX_SPELL_ID then spells.done = true end
 end
 
+local scanErrors = 0
+
 local function OnScanUpdate(self)
     if InCombatLockdown() then return end -- no extra work per frame in combat
     local ok = pcall(ScanStep)
-    if not ok then spells.done = true end -- a changed game API: keep what was read so far
+    if not ok then
+        -- one bad spell: skip it. Many: the game's API changed, so keep what was read so far.
+        spells.nextID = spells.nextID + 1
+        scanErrors = scanErrors + 1
+        if scanErrors > 50 or spells.nextID > MAX_SPELL_ID then spells.done = true end
+    end
     if spells.done then
         spells.byIcon, spells.count = nil, nil
         self:SetScript("OnUpdate", nil)
