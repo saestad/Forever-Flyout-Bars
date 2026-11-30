@@ -165,10 +165,33 @@ end
 -- Entries
 ---------------------------------------------------------------------------
 -- An entry is one of:
---   { type = "spell", id = spellID }
---   { type = "item",  id = itemID }
---   { type = "toy",   id = itemID }
---   { type = "macro", name = macroName }
+--   { type = "spell",   id = spellID }
+--   { type = "item",    id = itemID }
+--   { type = "toy",     id = itemID }
+--   { type = "macro",   name = macroName }
+--   { type = "equipset", name = setName }
+
+-- Equipment sets belong to one character. Entries store the set's name (which is also what the secure
+-- "equipmentset" button action takes), so a bar works on every character that has a set with that name.
+-- Returns setID, icon and isEquipped on this character, or nil if it has no such set.
+local function EquipmentSetInfo(name)
+    if not (C_EquipmentSet and type(name) == "string") then return end
+    local id = C_EquipmentSet.GetEquipmentSetID(name)
+    if not id then return end
+    local _, icon, setID, isEquipped = C_EquipmentSet.GetEquipmentSetInfo(id)
+    return setID or id, icon, isEquipped
+end
+ns.EquipmentSetInfo = EquipmentSetInfo
+
+-- The real name of this character's equipment set with this name (or set ID), or nil.
+local function EquipmentSetName(nameOrID)
+    if not C_EquipmentSet then return end
+    local id = nameOrID
+    if type(id) == "string" then id = C_EquipmentSet.GetEquipmentSetID(id) end
+    if type(id) ~= "number" then return end
+    local name = C_EquipmentSet.GetEquipmentSetInfo(id)
+    if type(name) == "string" and name ~= "" then return name end
+end
 
 function ns:EntryInfo(e)
     if e.type == "spell" then
@@ -177,6 +200,9 @@ function ns:EntryInfo(e)
         return GetItemName(e.id) or ("Item #" .. e.id), GetItemIcon(e.id) or self.QUESTION_ICON
     elseif e.type == "macro" then
         local _, icon = GetMacroInfo(e.name)
+        return e.name, icon or self.QUESTION_ICON
+    elseif e.type == "equipset" then
+        local _, icon = EquipmentSetInfo(e.name)
         return e.name, icon or self.QUESTION_ICON
     end
     return "?", self.QUESTION_ICON
@@ -193,6 +219,13 @@ function ns:SetEntryTooltip(tt, e)
         tt:SetText(e.name)
         local _, _, body = GetMacroInfo(e.name)
         if body then tt:AddLine(body, 1, 1, 1, true) else tt:AddLine("Macro not found", 1, 0.2, 0.2) end
+        tt:Show()
+    elseif e.type == "equipset" then
+        local setID = EquipmentSetInfo(e.name)
+        if setID and tt.SetEquipmentSet and pcall(tt.SetEquipmentSet, tt, setID) then return end
+        tt:SetText(e.name)
+        tt:AddLine("Equipment set", 1, 1, 1)
+        if not setID then tt:AddLine("This character has no equipment set with this name.", 1, 0.2, 0.2, true) end
         tt:Show()
     end
 end
@@ -235,11 +268,15 @@ function ns:EntryFromCursor()
     elseif kind == "macro" then
         local name = GetMacroInfo(a)
         if name then return { type = "macro", name = name } end
+    elseif kind == "equipmentset" then
+        -- dragged from the Equipment Manager on the character window: the set's name (or ID)
+        local name = EquipmentSetName(a)
+        if name then return { type = "equipset", name = name } end
     end
     return nil, kind and ("Can't add that (" .. tostring(kind) .. ").") or nil
 end
 
--- kind: "spell", "item", "macro" or "auto" (tries spell, then item, then macro)
+-- kind: "spell", "item", "macro" or "auto" (tries spell, then item, then macro, then equipment set)
 function ns:EntryFromText(kind, text)
     text = strtrim(text or "")
     if text == "" then return nil, "Type a name, ID or link first." end
@@ -269,7 +306,11 @@ function ns:EntryFromText(kind, text)
         if idx and idx > 0 then return { type = "macro", name = (GetMacroInfo(idx)) } end
         if kind == "macro" then return nil, "No macro named " .. text end
     end
-    return nil, "Couldn't find a spell, item or macro called " .. text
+    if kind == "auto" then
+        local setName = EquipmentSetName(text)
+        if setName then return { type = "equipset", name = setName } end
+    end
+    return nil, "Couldn't find a spell, item, macro or equipment set called " .. text
 end
 
 function ns:AddEntry(bar, entry, pos)
@@ -465,12 +506,14 @@ function ns:MacroBody(bar)
     return body
 end
 
+-- The macro's icon: the bar's own icon, or that of a first entry that #showtooltip can't show
+-- (a macro or an equipment set). "?" lets #showtooltip pick the icon.
 function ns:MacroIcon(bar)
     if bar.icon then return bar.icon end
     local first = bar.entries[1]
-    if first and first.type == "macro" then
-        local _, icon = GetMacroInfo(first.name)
-        if icon then return icon end
+    if first and (first.type == "macro" or first.type == "equipset") then
+        local _, icon = self:EntryInfo(first)
+        if icon and icon ~= self.QUESTION_ICON then return icon end
     end
     return self.QUESTION_ICON
 end
@@ -747,7 +790,7 @@ function ns:RunFirstTimeSetup()
 
     self:OpenConfig()
     if self:GetBar(self.selectedBarId or 0) then
-        self:Notify("Here's an example bar. Drag spells, items, toys, mounts or macros into it, "
+        self:Notify("Here's an example bar. Drag spells, items, toys, mounts, macros or equipment sets into it, "
             .. "then drag its icon onto an action bar. Delete it any time.", "info")
     end
 end
@@ -764,7 +807,7 @@ events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
 for _, e in ipairs({
     "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR",
-    "UPDATE_MACROS", "EDIT_MODE_LAYOUTS_UPDATED",
+    "UPDATE_MACROS", "EDIT_MODE_LAYOUTS_UPDATED", "EQUIPMENT_SETS_CHANGED",
 }) do
     pcall(events.RegisterEvent, events, e) -- tolerate events that don't exist on this client
 end
@@ -797,6 +840,10 @@ events:SetScript("OnEvent", function(self, event, arg1)
             -- a moment after the loading screen, once macros and the UI are ready
             C_Timer.After(2, function() ns:RunFirstTimeSetup() end)
         end
+    elseif event == "EQUIPMENT_SETS_CHANGED" then
+        -- a set was made, changed or deleted: a first entry's set icon (the macro's icon) may have changed
+        ns:SyncAllMacros()
+        ns:RefreshConfig()
     elseif event == "PLAYER_REGEN_ENABLED" then
         if ns.firstRun then ns:RunFirstTimeSetup() end
         if ns.pendingRefresh then

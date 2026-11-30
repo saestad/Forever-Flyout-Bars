@@ -4,6 +4,9 @@
 
 Being tested as Beta files on CurseForge. Each beta adds to the one before.
 
+2.2.0-beta2:
+- Equipment sets in popups: drag a set in from the Equipment Manager on the character window (or type its name). Clicking it equips the set, and the set you're wearing is highlighted. Sets belong to one character, so the bar remembers the set by name: the same bar works on every character with a set of that name, and is greyed out on the others.
+
 2.2.0-beta1:
 - Your own icon for a bar's button: **Change...** under the new *Action button* section of the editor opens Blizzard's icon picker for the bar's macro. The bar keeps that icon when you add, remove or reorder entries, and on every character. **Reset**, or picking the **?** icon, goes back to the first entry's icon. A button with its own icon doesn't show a cooldown.
 - Your own tooltip for a bar's button: type it under *Action button*. Hovering the button shows that text and a list of what's in the popup. Leave it blank to show the first entry's tooltip.

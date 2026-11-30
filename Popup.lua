@@ -27,7 +27,7 @@ local GRID = {
     LEFT  = { point = "TOPRIGHT",   out = { -1, 0 }, across = { 0, -1 } },
 }
 
-local ACTION_ATTRIBUTES = { "type", "spell", "item", "toy", "macro", "macrotext" }
+local ACTION_ATTRIBUTES = { "type", "spell", "item", "toy", "macro", "macrotext", "equipmentset" }
 
 -- Runs in the restricted environment when the macro does /click FMDToggleN.
 local TOGGLE_SNIPPET = [[
@@ -100,10 +100,23 @@ local function UpdateCount(b, e)
         local count = f(e.id, false, true) or 0
         b.count:SetText(count ~= 1 and count or "")
         b.icon:SetDesaturated(count == 0)
+    elseif e.type == "equipset" then
+        b.count:SetText("")
+        b.icon:SetDesaturated(ns.EquipmentSetInfo(e.name) == nil) -- not a set this character has
     else
         b.count:SetText("")
         b.icon:SetDesaturated(false)
     end
+end
+
+-- Highlight the equipment set you're wearing, like action buttons do.
+local function UpdateChecked(b, e)
+    local active = false
+    if e.type == "equipset" then
+        local _, _, isEquipped = ns.EquipmentSetInfo(e.name)
+        active = isEquipped and true or false
+    end
+    b.checked:SetShown(active)
 end
 
 -- Tint like the default action bars: blue when out of power, grey when unusable.
@@ -135,6 +148,7 @@ function ns:UpdatePopupButtons(fr)
             pcall(UpdateCooldown, b, e)
             pcall(UpdateCount, b, e)
             pcall(UpdateUsable, b, e)
+            pcall(UpdateChecked, b, e)
         end
     end
 end
@@ -142,6 +156,7 @@ end
 local updater = CreateFrame("Frame")
 for _, e in ipairs({
     "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE", "BAG_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED", "UNIT_POWER_FREQUENT",
+    "EQUIPMENT_SETS_CHANGED", "EQUIPMENT_SWAP_FINISHED", "PLAYER_EQUIPMENT_CHANGED",
 }) do
     pcall(updater.RegisterEvent, updater, e)
 end
@@ -183,6 +198,13 @@ function ns:CreatePopupButton(fr, i)
 
     b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+
+    -- shown on the equipment set you're wearing, like the "checked" state of action buttons
+    b.checked = b:CreateTexture(nil, "OVERLAY")
+    b.checked:SetAllPoints()
+    b.checked:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+    b.checked:SetBlendMode("ADD")
+    b.checked:Hide()
 
     b:SetScript("OnEnter", PopupButton_OnEnter)
     b:SetScript("OnLeave", PopupButton_OnLeave)
@@ -272,6 +294,10 @@ local function ConfigureButton(b, e, bar)
     elseif e.type == "macro" then
         b:SetAttribute("type", "macro")
         b:SetAttribute("macro", e.name)
+    elseif e.type == "equipset" then
+        -- Blizzard's secure "equipmentset" action looks the set up by name and equips it
+        b:SetAttribute("type", "equipmentset")
+        b:SetAttribute("equipmentset", e.name)
     end
     b:SetAttribute("fmd-close", bar.closeOnUse and true or nil)
     b.entry = e

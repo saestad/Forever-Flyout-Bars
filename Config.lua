@@ -219,8 +219,8 @@ end
 local function UpdateDropHint()
     if not frame or not frame:IsShown() then return end
     local kind = GetCursorInfo()
-    local accept = (kind == "spell" or kind == "item" or kind == "mount" or kind == "macro" or kind == "companion")
-        and SelectedBar() ~= nil
+    local accept = (kind == "spell" or kind == "item" or kind == "mount" or kind == "macro" or kind == "companion"
+        or kind == "equipmentset") and SelectedBar() ~= nil
     if accept then SetBorderColor(frame.grid, 1, 0.82, 0, 0.9) else SetBorderColor(frame.grid, 1, 1, 1, 0.15) end
     frame.grid.dropText:SetShown(accept)
     frame.gridHint:SetShown(not accept)
@@ -419,7 +419,7 @@ local function CreateSlot(parent, i)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if not e then
             GameTooltip:SetText("Empty slot", 1, 1, 1)
-            GameTooltip:AddLine("Drop a spell, item, toy, mount or macro here.", nil, nil, nil, true)
+            GameTooltip:AddLine("Drop a spell, item, toy, mount, macro or equipment set here.", nil, nil, nil, true)
             GameTooltip:Show()
             return
         end
@@ -460,7 +460,7 @@ end
 
 local HELP_LINES = {
     "1. Create a bar and give it a name (this is also the macro name).",
-    "2. Drag spells, items, toys, mounts or macros into the grid.",
+    "2. Drag spells, items, toys, mounts, macros or equipment sets into the grid.",
     "3. Drag the macro icon (or the bar in the list) onto an action bar.",
     "4. Click that action button to open the popup. Click again, press Escape, or click elsewhere to close it.",
     " ",
@@ -830,7 +830,7 @@ function ns:CreateConfig()
     end
     addBox:SetScript("OnEnterPressed", Adder("auto"))
     SetTooltip(addBox, "Add by name or ID",
-        "Press Enter to add whatever matches first (spell, then item, then macro),",
+        "Press Enter to add whatever matches first (spell, then item, then macro, then equipment set),",
         "or use a button to say which kind it is.")
     local addSpell = CreateButton(right, "Spell", 58)
     addSpell:SetPoint("LEFT", addBox, "RIGHT", 8, 0)

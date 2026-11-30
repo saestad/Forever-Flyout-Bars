@@ -16,7 +16,7 @@ I've tried several addons like this one, but none felt polished, configurable or
 
 - **Up to 24 buttons per flyout**, with as many flyouts as you have macro slots
 - **Opens up, down, left or right**, as a single line or a grid with as many columns/rows as you want
-- **Anything you can drag**: spells, items, toys, mounts and your own macros
+- **Anything you can drag**: spells, items, toys, mounts, your own macros and equipment sets
 - **Your own icon and tooltip** if you want them: give a flyout's button a generic icon and its own tooltip text, or let it show the first entry's icon and cooldown
 - **Shows cooldowns and item counts**, and tints buttons when you lack mana or can't use them, like the default bars
 - **Works in combat**: opening the flyout and casting from it are fully supported
@@ -29,7 +29,7 @@ I've tried several addons like this one, but none felt polished, configurable or
 Type **/fbar** and the editor opens next to Blizzard's macro window.
 
 1. Create a flyout and give it a name.
-2. Drag spells, items, toys, mounts or macros into its grid. You can also type a name or ID.
+2. Drag spells, items, toys, mounts, macros or equipment sets into its grid. You can also type a name or ID.
 3. Drag the flyout's icon onto your action bar.
 
 While the editor is open, your flyouts stay open, so you can see every change on your action bar as you make it. Drag to reorder, right-click to remove. The first entry sets the button's icon and cooldown, unless you give the flyout an icon of its own.
@@ -88,7 +88,7 @@ How the two windows go together:
 ## Use
 
 1. Type a name in **New bar** (max 16 characters, which is also the macro name) and click **Create**. This also creates the macro.
-2. Drag spells, items, toys, mounts or macros into the grid. You can also type a name or ID, or shift-click a link into the box under the grid. Enter adds the first match (spell, then item, then macro). The **Spell**, **Item** and **Macro** buttons say which kind you mean. Use them when a name is both a spell and an item, such as Hearthstone.
+2. Drag spells, items, toys, mounts, macros or equipment sets into the grid. You can also type a name or ID, or shift-click a link into the box under the grid. Enter adds the first match (spell, then item, then macro, then equipment set). The **Spell**, **Item** and **Macro** buttons say which kind you mean. Use them when a name is both a spell and an item, such as Hearthstone. Equipment sets are easiest to drag in from the Equipment Manager on the character window, since a set is often named like a spell (Fishing, say).
 3. Choose where the popup opens: **Up**, **Down**, **Left** or **Right**.
 4. Drag the macro icon (top left of the editor), the bar in the list, or click **Pick Up Macro**, and drop it on an action bar.
 5. Click that action button to open the popup, and click it again to close.
@@ -97,6 +97,11 @@ Grid:
 - Drag an entry to another slot to reorder.
 - Shift-click an entry to make it first. The first entry (gold frame) sets the macro's icon and cooldown, unless the bar has its own icon.
 - Right-click removes an entry.
+
+Equipment sets:
+- Clicking one in the popup equips it, like an equipment set on your action bar. The set you're wearing is highlighted.
+- Sets belong to one character, so a bar remembers the set by name. The same bar works on every character that has a set with that name, and the button is greyed out on characters that don't.
+- The game doesn't let you change armor in combat, only weapons.
 
 The bar list shows each bar's icon, entry count and status: green check = on an action bar, yellow = macro exists but isn't on a visible bar, red = macro not created on this character yet. Hover a bar for details.
 
@@ -124,7 +129,7 @@ Managing bars:
 
 While the editor is open, popups stay open: clicks elsewhere in the UI (the editor, spellbook, bags) don't close them and auto-hide is paused. Open the popup from its action button (or with **Show Popup**), then add, remove and reorder entries or change direction, columns/rows, spacing and background, and the popup updates in place. Clicking the macro again, Escape, and clicking the game world still close it. When the editor closes, auto-hide resumes.
 
-Popup buttons show cooldowns, item counts, and are tinted like the default action bars: blue when you lack mana/power, grey when unusable.
+Popup buttons show cooldowns, item counts, and are tinted like the default action bars: blue when you lack mana/power, grey when unusable. The equipment set you're wearing is highlighted.
 
 Closing the popup:
 - Click the macro again.
