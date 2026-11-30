@@ -287,11 +287,16 @@ local function StartSlotDrag(slot)
             self:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / s, y / s)
             local over = SlotUnderMouse()
             for _, sl in ipairs(frame.slots) do sl.dropMark:SetShown(sl == over and sl.index ~= self.from) end
-            -- over the icon slot: dropping here makes this entry the button's icon
+            -- over the icon slot or the macro icon: dropping there makes this entry the button's icon
             if frame.iconWell:IsMouseOver() then
                 SetBorderColor(frame.iconWell, 1, 0.82, 0, 0.9)
             else
                 SetBorderColor(frame.iconWell, 0, 0, 0, 0.6)
+            end
+            if frame.macroBtn:IsMouseOver() then
+                frame.macroBtn.border:SetVertexColor(1, 0.82, 0)
+            else
+                frame.macroBtn.border:SetVertexColor(1, 1, 1)
             end
         end)
     end
@@ -309,8 +314,9 @@ local function StopSlotDrag()
     for _, s in ipairs(frame.slots) do s.dropMark:Hide() end
     local bar = SelectedBar()
     local target = SlotUnderMouse()
-    if bar and frame.iconWell:IsMouseOver() then
-        ns:SetButtonEntry(bar, ghost.from, true) -- an entry dragged onto the icon slot
+    frame.macroBtn.border:SetVertexColor(1, 1, 1)
+    if bar and (frame.iconWell:IsMouseOver() or frame.macroBtn:IsMouseOver()) then
+        ns:SetButtonEntry(bar, ghost.from, true) -- an entry dragged onto the icon slot or the macro icon
     elseif bar and target then
         ns:MoveEntryTo(bar, ghost.from, target.index)
     elseif bar and frame.grid:IsMouseOver() then
@@ -565,8 +571,10 @@ local function UpdateIconSearch()
             b:Hide()
         end
     end
+    local scanned, progress = ns:SpellScanProgress()
+    search.scanText:SetText(scanned and "" or ("Reading all spells: %d%%"):format(progress * 100))
     if text == "" then
-        search.footer:SetText("Type to search your spells, gear, bags, macros, toys and mounts.")
+        search.footer:SetText("Type to search all spells, and your gear, bags, macros, toys and mounts.")
     elseif total == 0 then
         search.footer:SetText("Nothing found. Try a spell or item ID, or an icon file name.")
     elseif total > #results then
@@ -593,10 +601,24 @@ local function CreateIconSearch()
     local close = CreateFrame("Button", nil, search, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
     close:SetScript("OnClick", CloseIconSearch)
+    search.scanText = CreateLabel(search, "", "GameFontDisableSmall")
+    search.scanText:SetPoint("RIGHT", close, "LEFT", -4, 0)
+
+    -- while all spells are being read (the first time the search opens), show the progress and
+    -- refresh the results now and then, and once more when it's done
+    local lastRefresh = 0
+    ns.OnSpellScanProgress = function()
+        if not search:IsShown() then return end
+        local done = ns:SpellScanProgress()
+        if done or GetTime() - lastRefresh > 1 then
+            lastRefresh = GetTime()
+            UpdateIconSearch()
+        end
+    end
 
     local box = CreateEditBox(search, 250)
     box:SetPoint("TOPLEFT", 16, -34)
-    AddPlaceholder(box, "Spell, item, mount or macro name, or an ID")
+    AddPlaceholder(box, "Spell, mount, item or toy name, or an ID")
     box:HookScript("OnTextChanged", UpdateIconSearch) -- SetScript would drop the placeholder's hook
     box:SetScript("OnEscapePressed", CloseIconSearch)
     box:SetScript("OnEnterPressed", function() PickSearchResult(search.buttons[1].item) end)
@@ -659,6 +681,7 @@ function ns:ToggleIconSearch()
     if not search then CreateIconSearch() end
     search.barId = bar.id
     search.index = self:BuildIconIndex(bar)
+    self:StartSpellScan()
     search:Show()
     search.box:SetText("")
     search.box:SetFocus()
@@ -858,6 +881,7 @@ function ns:CreateConfig()
     mbBorder:SetTexture("Interface\\Buttons\\UI-Quickslot2")
     mbBorder:SetSize(78, 78)
     mbBorder:SetPoint("CENTER", 0, -1)
+    macroBtn.border = mbBorder
     macroBtn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     macroBtn:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
     macroBtn:RegisterForDrag("LeftButton")
@@ -872,7 +896,7 @@ function ns:CreateConfig()
         if GetCursorInfo() then ns:IconDrop() else Pickup() end
     end)
     SetTooltip(macroBtn, "Macro", "Drag (or click) to pick up this bar's macro, then drop it on an action bar.",
-        "Drop a spell, item or anything else here to use its icon.")
+        "Drop a spell, item or anything else here to use its icon, or drag an entry here from the grid.")
     frame.macroBtn = macroBtn
 
     local nameBox = CreateEditBox(right, 150)

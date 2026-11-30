@@ -2,8 +2,8 @@
 --
 -- The game has no names for its icon files, so the search goes through things that have a name and an
 -- icon: the bar's own entries, the spellbook, equipped gear, bags, macros, equipment sets, transmog
--- outfits, toys and collected mounts. A spell or item ID, a file ID, an exact spell name or an icon file name
--- typed into the search also gives a result.
+-- outfits, toys and collected mounts, and then every spell in the game. A spell or item ID, a file ID, an
+-- exact spell name or an icon file name typed into the search also gives a result.
 
 local _, ns = ...
 
@@ -141,8 +141,80 @@ local function DirectResults(text)
     return out
 end
 
+---------------------------------------------------------------------------
+-- Every spell in the game: names and icons are in the game files, so they can all be read without asking
+-- the server. That takes a while, so it's spread over a few seconds of frames, the first time the search
+-- opens, and kept for the session. Mounts are spells, so this also finds mounts you don't have.
+-- Stored as parallel lists, one row per icon, to keep memory down.
+---------------------------------------------------------------------------
+
+local MAX_SPELL_ID = 1600000 -- above the highest spell ID in use
+local SCAN_BUDGET_MS = 8     -- per frame
+local MAX_NAMES = 6          -- names searched per icon (many spells share one icon)
+
+local spells = { icon = {}, name = {}, search = {}, count = {}, byIcon = {}, nextID = 1, done = false }
+local scanner
+
+-- Internal spells the game never shows (test, placeholder and "do not translate" spells).
+local function IsJunk(name)
+    return name:find("DNT", 1, true) or name:find("DND", 1, true) or name:find("UNUSED", 1, true)
+        or name:find("[PH]", 1, true) or name:find("^[zZ][zZ]") or name:lower():find("deprecated", 1, true)
+end
+
+local function ScanStep()
+    local getName, getIcon, question = ns.GetSpellName, ns.GetSpellIcon, ns.QUESTION_ICON
+    local start = debugprofilestop()
+    local id = spells.nextID
+    while id <= MAX_SPELL_ID do
+        local name = getName(id)
+        if name and name ~= "" and not IsJunk(name) then
+            local icon = getIcon(id)
+            if icon and icon ~= 0 and icon ~= question then
+                local lower = name:lower()
+                local i = spells.byIcon[icon]
+                if not i then
+                    i = #spells.icon + 1
+                    spells.byIcon[icon] = i
+                    spells.icon[i], spells.name[i], spells.search[i], spells.count[i] = icon, name, lower, 1
+                elseif spells.count[i] < MAX_NAMES and not spells.search[i]:find(lower, 1, true) then
+                    spells.search[i] = spells.search[i] .. "\n" .. lower
+                    spells.count[i] = spells.count[i] + 1
+                end
+            end
+        end
+        id = id + 1
+        if id % 1000 == 0 and debugprofilestop() - start > SCAN_BUDGET_MS then break end
+    end
+    spells.nextID = id
+    if id > MAX_SPELL_ID then spells.done = true end
+end
+
+local function OnScanUpdate(self)
+    if InCombatLockdown() then return end -- no extra work per frame in combat
+    local ok = pcall(ScanStep)
+    if not ok then spells.done = true end -- a changed game API: keep what was read so far
+    if spells.done then
+        spells.byIcon, spells.count = nil, nil
+        self:SetScript("OnUpdate", nil)
+    end
+    if ns.OnSpellScanProgress then ns.OnSpellScanProgress() end
+end
+
+-- Start reading all spells, if that hasn't been done yet this session.
+function ns:StartSpellScan()
+    if spells.done or scanner then return end
+    scanner = CreateFrame("Frame")
+    scanner:SetScript("OnUpdate", OnScanUpdate)
+end
+
+-- Whether all spells have been read, and how far along it is (0 to 1).
+function ns:SpellScanProgress()
+    return spells.done, math.min(1, (spells.nextID - 1) / MAX_SPELL_ID)
+end
+
 -- Items whose names contain every word of the text (any case), up to max. Second return: how many
--- matched in all.
+-- matched in all. Order: the bar's own entries, what was typed in directly, everything else you have,
+-- then all other spells.
 function ns:SearchIcons(index, text, max)
     text = strtrim(text or "")
     local words = {}
@@ -155,21 +227,31 @@ function ns:SearchIcons(index, text, max)
         total = total + 1
         if #results < max then results[#results + 1] = item end
     end
-    local function matches(item)
+    local function matches(search)
         for _, w in ipairs(words) do
-            if not item.search:find(w, 1, true) then return false end
+            if not search:find(w, 1, true) then return false end
         end
         return true
     end
-    -- the bar's own entries first, then what was typed in directly, then the rest
     for _, item in ipairs(index) do
-        if item.entry and matches(item) then take(item) end
+        if item.entry and matches(item.search) then take(item) end
     end
     if text ~= "" then
         for _, item in ipairs(DirectResults(text)) do take(item) end
     end
     for _, item in ipairs(index) do
-        if not item.entry and matches(item) then take(item) end
+        if not item.entry and matches(item.search) then take(item) end
+    end
+    if text ~= "" then
+        local icons, names, searches = spells.icon, spells.name, spells.search
+        for i = 1, #icons do
+            local icon = icons[i]
+            if not shown[icon] and matches(searches[i]) then
+                shown[icon] = true
+                total = total + 1
+                if #results < max then results[#results + 1] = { icon = icon, name = names[i], source = "Spell" } end
+            end
+        end
     end
     return results, total
 end

@@ -4,6 +4,11 @@
 
 Being tested as Beta and Alpha files on CurseForge. Each one adds to the one before.
 
+2.2.0-alpha8:
+- Drag an entry from the grid onto the big macro icon at the top to use it for the button, the same as dropping it on the icon slot or ctrl-clicking it. The icon frame turns gold while you're over it.
+- A bar can't be put inside another bar any more: its popup opened in the middle of the screen. Bars inside bars are planned for 2.3.0.
+- Icon search finds every spell in the game, not only your own, so also mounts and abilities you don't have. The first time the search opens, it reads all spells over a few seconds ("Reading all spells" at the top), and the results fill in as it goes. Your own spells, gear and items are still listed first.
+
 2.2.0-alpha7:
 - Fixed: with the macro window open, changing a bar (ctrl-clicking an entry, a new bar's first entry, and so on) could switch the editor to another bar. The macro window re-selects its macro after any macro change, and the editor followed that. It now only follows macros you click there.
 - Outfits menu: outfit slots a character hasn't set up ("Outfit 1" with a ? icon) are left out, and **Show Equipped Gear** is only listed when there's an outfit.

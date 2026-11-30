@@ -377,6 +377,14 @@ end
 
 function ns:AddEntry(bar, entry, pos)
     if not self:CheckCombat() then return end
+    if entry.type == "macro" then
+        -- another bar's macro: its popup can't open next to a popup button yet (bars in bars: 2.3.0)
+        local idx = GetMacroIndexByName(entry.name)
+        if idx and idx > 0 and self:IsOurMacro(idx) then
+            self:Notify("Bars can't be put inside other bars yet. That's planned for version 2.3.0.")
+            return
+        end
+    end
     if #bar.entries >= self.MAX_ENTRIES then
         self:Notify("A bar can hold at most " .. self.MAX_ENTRIES .. " entries.")
         return
