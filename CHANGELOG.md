@@ -4,6 +4,12 @@
 
 Being tested as Beta and Alpha files on CurseForge. Each one adds to the one before.
 
+2.2.0-alpha7:
+- Fixed: with the macro window open, changing a bar (ctrl-clicking an entry, a new bar's first entry, and so on) could switch the editor to another bar. The macro window re-selects its macro after any macro change, and the editor followed that. It now only follows macros you click there.
+- Outfits menu: outfit slots a character hasn't set up ("Outfit 1" with a ? icon) are left out, and **Show Equipped Gear** is only listed when there's an outfit.
+- Icon search: only collected mounts. The full list has unreleased mounts whose icons don't exist in the game, which showed as green squares.
+- The icon slot lights up while you drag an entry from the grid over it.
+
 2.2.0-alpha6:
 - Icon search: **Change...** (or clicking the icon slot) opens a search over the editor. Type part of a name to find icons from your spellbook, equipped gear, bags, macros, equipment sets, outfits, toys and all mounts, or type a spell, item or icon file ID, or an icon file name. Click an icon to use it; one of the bar's own entries is picked as with ctrl-click, so the button also shows its cooldown. Enter picks the first result. **All icons...** opens Blizzard's icon picker, which has every icon but no search.
 

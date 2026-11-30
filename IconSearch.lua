@@ -2,7 +2,7 @@
 --
 -- The game has no names for its icon files, so the search goes through things that have a name and an
 -- icon: the bar's own entries, the spellbook, equipped gear, bags, macros, equipment sets, transmog
--- outfits, toys and mounts. A spell or item ID, a file ID, an exact spell name or an icon file name
+-- outfits, toys and collected mounts. A spell or item ID, a file ID, an exact spell name or an icon file name
 -- typed into the search also gives a result.
 
 local _, ns = ...
@@ -92,9 +92,11 @@ end
 local function CollectMounts(list, seen)
     local M = C_MountJournal
     if not (M and M.GetMountIDs and M.GetMountInfoByID) then return end
+    -- Collected mounts only: the full list also has mounts that were never released, whose icon
+    -- files aren't in the game (they show as green squares).
     for _, id in ipairs(M.GetMountIDs() or {}) do
         local name, _, icon, _, _, _, _, _, _, _, isCollected = M.GetMountInfoByID(id)
-        Add(list, seen, icon, name, isCollected and "Mount" or "Mount (not collected)")
+        if isCollected then Add(list, seen, icon, name, "Mount") end
     end
 end
 

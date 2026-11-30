@@ -426,14 +426,18 @@ function ns:GearMenuItems()
             return (a.playerFacingOutfitIndex or a.outfitID or 0) < (b.playerFacingOutfitIndex or b.outfitID or 0)
         end)
         for _, info in ipairs(sorted) do
-            if info.outfitID and info.name then
+            -- outfit slots this character hasn't set up yet come back without an icon ("Outfit 1", ...)
+            local icon = info.icon
+            if info.outfitID and info.name and icon and icon ~= 0 and icon ~= self.QUESTION_ICON then
                 outfits[#outfits + 1] = { entry = { type = "outfit", id = info.outfitID, name = info.name },
-                    name = info.name, icon = info.icon, disabled = info.isDisabled }
+                    name = info.name, icon = icon, disabled = info.isDisabled }
             end
         end
-        local gear = OutfitEntry(0)
-        local name, icon = self:EntryInfo(gear)
-        outfits[#outfits + 1] = { entry = gear, name = name, icon = icon }
+        if #outfits > 0 then -- Show Equipped Gear only means something with an outfit to take off
+            local gear = OutfitEntry(0)
+            local name, icon = self:EntryInfo(gear)
+            outfits[#outfits + 1] = { entry = gear, name = name, icon = icon }
+        end
     end
     if C_EquipmentSet and C_EquipmentSet.GetEquipmentSetIDs then
         for _, id in ipairs(C_EquipmentSet.GetEquipmentSetIDs() or {}) do

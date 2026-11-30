@@ -287,6 +287,12 @@ local function StartSlotDrag(slot)
             self:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / s, y / s)
             local over = SlotUnderMouse()
             for _, sl in ipairs(frame.slots) do sl.dropMark:SetShown(sl == over and sl.index ~= self.from) end
+            -- over the icon slot: dropping here makes this entry the button's icon
+            if frame.iconWell:IsMouseOver() then
+                SetBorderColor(frame.iconWell, 1, 0.82, 0, 0.9)
+            else
+                SetBorderColor(frame.iconWell, 0, 0, 0, 0.6)
+            end
         end)
     end
     ghost.from = slot.index
@@ -513,7 +519,7 @@ local function OpenGearMenu(owner)
         if not canList then
             Note("Drag outfits in from a transmogrifier or your action bar.")
         else
-            if #outfits <= 1 then Note("This character has no outfits.") end
+            if #outfits == 0 then Note("This character has no outfits.") end
             for _, item in ipairs(outfits) do Add(item) end
         end
         root:CreateDivider()
@@ -1351,9 +1357,19 @@ for _, fn in ipairs({ "ShowUIPanel", "HideUIPanel", "UpdateUIPanelPositions" }) 
     if type(_G[fn]) == "function" then hooksecurefunc(fn, QueueRelayout) end
 end
 
--- Select the bar whose macro is selected in the macro window.
-local function SyncSelectionFromMacroWindow()
+-- Any change to a macro (the addon rewriting a bar's icon, a new bar's macro) makes the macro window
+-- refresh, and it then selects whatever macro is at its selected position again: often another bar's.
+-- Selections right after a macro change are that refresh, not the player, so the editor ignores them.
+local lastMacroChange = 0
+for _, fn in ipairs({ "CreateMacro", "EditMacro", "DeleteMacro" }) do
+    if type(_G[fn]) == "function" then hooksecurefunc(fn, function() lastMacroChange = GetTime() end) end
+end
+
+-- Select the bar whose macro is selected in the macro window. force: also right after a macro change
+-- (the macro window was just opened).
+local function SyncSelectionFromMacroWindow(force)
     if not frame or not frame:IsShown() then return end
+    if not force and GetTime() - lastMacroChange < 0.5 then return end
     local fs = _G.MacroFrameSelectedMacroName
     local name = fs and fs:GetText()
     if not name then return end
@@ -1381,7 +1397,7 @@ local function HookMacroWindow()
             frame.openedByDock = true
             frame:Show()
         end
-        SyncSelectionFromMacroWindow()
+        SyncSelectionFromMacroWindow(true)
     end)
     mf:HookScript("OnHide", function()
         ns.openedMacroWindow = false
@@ -1393,10 +1409,11 @@ local function HookMacroWindow()
         end
     end)
 
+    local function OnSelectMacro() SyncSelectionFromMacroWindow(false) end
     if mf.SelectMacro then
-        hooksecurefunc(mf, "SelectMacro", SyncSelectionFromMacroWindow)
+        hooksecurefunc(mf, "SelectMacro", OnSelectMacro)
     elseif _G.MacroFrame_SelectMacro then
-        hooksecurefunc("MacroFrame_SelectMacro", SyncSelectionFromMacroWindow)
+        hooksecurefunc("MacroFrame_SelectMacro", OnSelectMacro)
     end
 
     -- "Change Name/Icon" opens an icon picker in the spot where the editor is docked, and below it.
