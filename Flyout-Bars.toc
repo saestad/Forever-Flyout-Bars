@@ -7,7 +7,7 @@
 ## X-License: MIT
 ## Category: Action Bars
 ## SavedVariables: FlyoutBarsDB
-## OptionalDeps: ForeverMacroDropdown
+## OptionalDeps: ForeverMacroDropdown, Masque
 ## IconTexture: Interface\AddOns\Flyout-Bars\Media\Icon
 ## AddonCompartmentFunc: ForeverMacroDropdown_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: ForeverMacroDropdown_OnAddonCompartmentEnter
@@ -15,6 +15,7 @@
 
 Core.lua
 Popup.lua
+Masque.lua
 IconSearch.lua
 Config.lua
 Launcher.lua

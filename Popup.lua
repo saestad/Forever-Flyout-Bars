@@ -274,30 +274,56 @@ local function PopupButton_OnLeave()
     GameTooltip:Hide()
 end
 
+local HIGHLIGHT_TEXTURE = "Interface\\Buttons\\ButtonHilight-Square"
+local PUSHED_TEXTURE = "Interface\\Buttons\\UI-Quickslot-Depress"
+local CHECKED_TEXTURE = "Interface\\Buttons\\CheckButtonHilight"
+
+-- The addon's own look for a popup button. Also puts it back after Masque skinning is turned off
+-- (a Masque skin moves, resizes and re-crops these regions).
+function ns:ApplyDefaultLook(b)
+    b.icon:ClearAllPoints()
+    b.icon:SetAllPoints()
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.icon:SetDrawLayer("ARTWORK")
+
+    for _, region in ipairs({ b:GetHighlightTexture(), b:GetPushedTexture(), b.checked }) do
+        region:ClearAllPoints()
+        region:SetAllPoints()
+        region:SetTexCoord(0, 1, 0, 1)
+        region:SetVertexColor(1, 1, 1, 1)
+    end
+    b:GetHighlightTexture():SetTexture(HIGHLIGHT_TEXTURE)
+    b:GetHighlightTexture():SetBlendMode("ADD")
+    b:GetPushedTexture():SetTexture(PUSHED_TEXTURE)
+    b:GetPushedTexture():SetBlendMode("BLEND")
+    b.checked:SetTexture(CHECKED_TEXTURE)
+    b.checked:SetBlendMode("ADD")
+
+    b.cooldown:ClearAllPoints()
+    b.cooldown:SetAllPoints()
+    b.count:ClearAllPoints()
+    b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+
+    -- the border a Masque skin draws (its "Normal" region); the addon's own look has none
+    b.normal:SetTexture(nil)
+    b.normal:Hide()
+end
+
 function ns:CreatePopupButton(fr, i)
     local popup = fr.popup
     local b = CreateFrame("Button", popup:GetName() .. "Button" .. i, popup, "SecureActionButtonTemplate")
     b:RegisterForClicks("AnyUp", "AnyDown")
 
     b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetAllPoints()
-    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-
-    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    b:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
-
+    b.normal = b:CreateTexture(nil, "BORDER")
+    b:SetHighlightTexture(HIGHLIGHT_TEXTURE, "ADD")
+    b:SetPushedTexture(PUSHED_TEXTURE)
     b.cooldown = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
-    b.cooldown:SetAllPoints()
-
     b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-    b.count:SetPoint("BOTTOMRIGHT", -2, 2)
-
     -- shown on the equipment set you're wearing, like the "checked" state of action buttons
     b.checked = b:CreateTexture(nil, "OVERLAY")
-    b.checked:SetAllPoints()
-    b.checked:SetTexture("Interface\\Buttons\\CheckButtonHilight")
-    b.checked:SetBlendMode("ADD")
     b.checked:Hide()
+    self:ApplyDefaultLook(b)
 
     b:SetScript("OnEnter", PopupButton_OnEnter)
     b:SetScript("OnLeave", PopupButton_OnLeave)
@@ -571,7 +597,7 @@ function ns:LinkNested()
                     parents[child.id] = parents[child.id] or {}
                     tinsert(parents[child.id], fr.popup)
                     -- only inside bars: size it like the button it opens from
-                    if not cfr.anchor then SizeTo(child, cfr, b) end
+                    if not cfr.anchor then ns.SizeBarTo(child, cfr, b) end
                 end
             end
             fr.popup:SetAttribute("fmd-nchildren", n)
@@ -593,7 +619,7 @@ function ns:SizeNestedTo(button)
     local e = button.entry
     local child = e and e.type == "bar" and self:GetBar(e.id)
     local cfr = child and self.frames[child.id]
-    if cfr and not cfr.popup:IsShown() then SizeTo(child, cfr, button) end
+    if cfr and not cfr.popup:IsShown() then ns.SizeBarTo(child, cfr, button) end
 end
 
 ---------------------------------------------------------------------------

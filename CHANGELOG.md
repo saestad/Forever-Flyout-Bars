@@ -4,6 +4,9 @@
 
 Being tested as Alpha files on CurseForge. Each one adds to the one before.
 
+2.3.0-alpha2:
+- **Masque support**: with Masque installed, the popup buttons can be skinned in Masque (/msq). Each bar has its own group under "Flyout Bars", so bars can have different skins. Without Masque, nothing changes. Turning skinning off for a bar in Masque puts the addon's own look back.
+
 2.3.0-alpha1:
 - **Bars inside bars**: drag a bar from the bar list into another bar's grid, or type its name. Clicking it in the popup opens that bar next to the button, in that bar's own direction, while the outer bar stays open. Works in combat. Clicking it again, closing the outer bar, clicking the game world or pressing Escape closes it. A bar can't hold itself or a bar that holds it.
 - A bar that's only inside other bars shows as "inside another bar" in the bar list, instead of asking to be put on an action bar.

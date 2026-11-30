@@ -24,6 +24,7 @@ I've tried several addons like this one, but none felt polished, configurable or
 - **Closes the way you'd expect**: click the button again, press Escape, or click anywhere else. Optional auto-hide and close-after-use.
 - **Account-wide or per character**: each flyout can be on all your characters or only one
 - **Bars inside bars**: put a flyout inside another one, and it opens next to its button
+- **Masque support**: with [Masque](https://www.curseforge.com/wow/addons/masque) installed, skin the popup buttons with it (/msq), per bar
 
 ## Easy to set up
 
@@ -204,6 +205,7 @@ On the very first login after installing (no saved bars at all), the bar editor 
 - Changes made to a bar's macro outside the addon are caught by a post-hook on `EditMacro`: a new icon (from Change Name/Icon) becomes the bar's icon, a new name renames the bar, and edited text is put back. **All icons...** in the editor's icon search selects the macro in the macro window and clicks Change Name/Icon for you.
 - The icon search has no list of icon file names (the game doesn't provide one), so it searches the names of things that have an icon: the bar's entries, the spellbook (`C_SpellBook`), equipped gear, bags (`C_Container`), macros, equipment sets, outfits, toys (`C_ToyBox`, following the Toy Box's filters) and mounts (`C_MountJournal`, collected ones only: the full list has unreleased mounts whose icons are missing). After those, it searches every spell: spell names and icons are in the game files, so `C_Spell.GetSpellName` and `GetSpellTexture` work for any spell ID without the server. The first time the search opens, IDs 1 to 1,600,000 are read over a few seconds (about 8 ms per frame, paused in combat) and kept for the session, one row per icon with up to six names. Internal spells (DNT, DND, zz…) are skipped. Only spells whose icon is in Blizzard's icon picker list (`GetMacroIcons` and friends) are kept: spells from unreleased content can point at icon files that were never shipped, which show as green squares, and loading such a file gives no error to check. Icons are listed once, but every name they were found under is searched. A typed number also gives that spell's, item's and icon file's icon, and an icon file name gives that file (`GetFileIDFromPath`).
 - A bar's own tooltip comes from a post-hook on `GameTooltip:SetAction`, which Blizzard's and LibActionButton's action buttons use to show their tooltips. It only changes the tooltip of buttons that hold one of the addon's macros, and only when that bar has its own tooltip or icon.
+- Masque support (`Masque.lua`) loads only when `LibStub("Masque", true)` finds Masque. Each bar is a sub-group of a "Flyout Bars" group, with a static ID so renaming the bar keeps its skin settings. Buttons are added with `AddButton(button, regions, "Action", true)`: Strict, so Masque only touches the icon, cooldown, count, highlight, pushed and checked textures, and an empty texture the addon makes for the skin's border ("Normal"). Masque re-crops the icon, so turning skinning off for a group puts the addon's own look back (`ns:ApplyDefaultLook`). Buttons are re-skinned when their size changes.
 - While the editor is open, each popup has an `fmd-editing` attribute set. The secure toggle then skips registering auto-hide, and auto-hide on an already open popup is cancelled with `SecureHandlerExecute`. It is re-armed when the editor closes.
 - Opening the editor loads `Blizzard_MacroUI` if needed and shows `MacroFrame` with `ShowUIPanel`. The editor attaches by hooking `MacroFrame`'s `OnShow`/`OnHide`. It is not itself a managed UI panel (that taints the panel layout code); instead it post-hooks `ShowUIPanel`, `HideUIPanel` and `UpdateUIPanelPositions` and anchors to the right-most window from `GetUIPanel("left"/"center"/"right"/"doublewide")`. It doesn't change the macro window itself, apart from adding a small button to its title bar.
 
@@ -213,6 +215,7 @@ On the very first login after installing (no saved bars at all), the bar editor 
 | --- | --- |
 | `Core.lua` | Saved data, bar/entry management, macro creation, events, slash commands |
 | `Popup.lua` | Secure toggle and popup frames, anchoring to action buttons |
+| `Masque.lua` | Optional Masque skinning of the popup buttons (only runs when Masque is installed) |
 | `IconSearch.lua` | Collects named icons (spellbook, gear, bags, macros, toys, mounts) for the icon search |
 | `Config.lua` | The bar editor window, docking to the macro window |
 | `Launcher.lua` | Minimap button, AddOns compartment entry, Options > AddOns page |
