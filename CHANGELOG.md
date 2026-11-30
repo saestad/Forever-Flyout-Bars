@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.1
+
+- Same addon as 2.1.0, re-released with a cleaned-up release history. Nothing in the addon changed.
+
 ## 2.1.0
 
 - The addon folder is now `Flyout-Bars` (was `ForeverMacroDropdown`). The download also contains a small `ForeverMacroDropdown` folder ("Flyout Bars - old settings" in the AddOns list): it loads the bars saved by older versions, and Flyout Bars copies them over on the first login and says so in chat. Keep it enabled. It also stops an old copy of the addon from loading next to the new one.
