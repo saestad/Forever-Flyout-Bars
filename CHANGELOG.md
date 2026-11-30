@@ -1,52 +1,30 @@
 # Changelog
 
-## 2.2.0 (in testing)
+## 2.2.0
 
-Being tested as Beta and Alpha files on CurseForge. Each one adds to the one before.
+New:
+- **Equipment sets** in popups: drag a set in from the Equipment Manager on the character window, pick it from the **Outfits** menu, or type its name. Clicking it equips the set, and the set you're wearing is highlighted. Sets belong to one character, so a bar remembers the set by name: the same bar works on every character with a set of that name, and is greyed out on the others.
+- **Transmog outfits** in popups: pick one from the **Outfits** menu, drag it in from the outfit list at a transmogrifier or from your action bar, or type its name. Clicking it switches to that outfit; clicking the one you're wearing takes it off, as in Blizzard's outfit list. **Show Equipped Gear** can be added too. The outfit you're wearing is highlighted, and the button shows the outfit swap cooldown.
+- **Outfits** button next to Spell, Item and Macro: a menu of this character's transmog outfits and equipment sets. Click one to add it, or click a ticked one to remove it.
+- **Your own icon** for a bar's button, in the new *Action button* section of the editor:
+  - **Change...** (or clicking the icon slot) opens an icon search. Type part of a name to search every spell and mount in the game, and your own items, toys, macros, equipment sets and outfits. A spell, item or icon file ID, or an icon file name, works too. Your own things are listed first. **All icons...** there opens Blizzard's icon picker.
+  - Or drop a spell, item, toy, mount, macro, equipment set or outfit on the icon slot, or on the big macro icon at the top of the editor.
+  - The bar keeps its icon when you add, remove or reorder entries, and on every character. A button with its own icon doesn't show a cooldown.
+- **Any entry can set the button**: ctrl-click it in the grid, or drag it onto the icon slot or the macro icon. The button then shows that entry's icon, cooldown and tooltip, without moving it to the front, and keeps it when you reorder. The gold frame shows which entry it is. Ctrl-click it again, or click **Reset**, to go back to the first entry.
+- **Your own tooltip** for a bar's button: type it under *Action button*. Hovering the button shows that text and a list of what's in the popup. Leave it blank to show the gold-framed entry's tooltip.
+- Changing a bar's macro in Blizzard's macro window sticks: an icon picked with Change Name/Icon becomes the bar's icon, and a new name renames the bar. Edited macro text is put back, with a note saying where the icon and tooltip settings are.
 
-2.2.0-alpha10:
-- Icon search: green squares are filtered a new way. The game doesn't report icon files it doesn't have, so the alpha9 check didn't work. Now only spells whose icon is in Blizzard's icon picker are kept, since that list only has icon files the game ships.
-- Icon search: with nothing typed, the text under the icons also says how many spell icons were found, so you can see the spell list was read in full. The reading progress there updates more often (it usually takes about a second).
-
-2.2.0-alpha9:
-- Icon search: the progress of reading all spells now shows under the icons, where it's easier to see. With nothing typed, the text there says what's listed (your own spells, items, toys and mounts) and that typing searches every spell in the game.
-- Icon search: spells from unreleased content whose icon file isn't in the game (green squares) are left out, if the game reports them as missing.
-- Icon search: reading all spells skips a spell that gives an error, instead of stopping there.
-
-2.2.0-alpha8:
-- Drag an entry from the grid onto the big macro icon at the top to use it for the button, the same as dropping it on the icon slot or ctrl-clicking it. The icon frame turns gold while you're over it.
-- A bar can't be put inside another bar any more: its popup opened in the middle of the screen. Bars inside bars are planned for 2.3.0.
-- Icon search finds every spell in the game, not only your own, so also mounts and abilities you don't have. The first time the search opens, it reads all spells over a few seconds ("Reading all spells" at the top), and the results fill in as it goes. Your own spells, gear and items are still listed first.
-
-2.2.0-alpha7:
-- Fixed: with the macro window open, changing a bar (ctrl-clicking an entry, a new bar's first entry, and so on) could switch the editor to another bar. The macro window re-selects its macro after any macro change, and the editor followed that. It now only follows macros you click there.
-- Outfits menu: outfit slots a character hasn't set up ("Outfit 1" with a ? icon) are left out, and **Show Equipped Gear** is only listed when there's an outfit.
-- Icon search: only collected mounts. The full list has unreleased mounts whose icons don't exist in the game, which showed as green squares.
-- The icon slot lights up while you drag an entry from the grid over it.
-
-2.2.0-alpha6:
-- Icon search: **Change...** (or clicking the icon slot) opens a search over the editor. Type part of a name to find icons from your spellbook, equipped gear, bags, macros, equipment sets, outfits, toys and all mounts, or type a spell, item or icon file ID, or an icon file name. Click an icon to use it; one of the bar's own entries is picked as with ctrl-click, so the button also shows its cooldown. Enter picks the first result. **All icons...** opens Blizzard's icon picker, which has every icon but no search.
-
-2.2.0-alpha5:
-- Icon slot in the *Action button* section: drop a spell, item, toy, mount, macro, equipment set or outfit on it to use its icon for the bar's button. It doesn't need to be on the bar. If it is on the bar, the button also shows its cooldown, as with ctrl-click. You can also drag an entry onto it from the grid. Click the slot for Blizzard's icon picker, right-click to reset.
-- Dropping something on the big macro icon at the top of the editor does the same. Before, clicking it there picked up the macro and left the dropped thing on the cursor.
-
-2.2.0-alpha4:
-- Any entry can give the bar's button its icon: ctrl-click it in the grid. The button then shows that entry's icon, cooldown and tooltip, the same as the first entry did, without moving it to the front. It stays picked when you reorder. The gold frame shows which entry it is. Ctrl-click it again, or click **Reset**, to go back to the first entry. Picking an entry replaces an icon set with **Change...**.
-- **Outfits** button next to Spell, Item and Macro: a menu of this character's transmog outfits (and **Show Equipped Gear**) and equipment sets. Click one to add it, or click a ticked one to remove it. No need to put it on an action bar or stand at a transmogrifier first.
-
-2.2.0-beta3:
-- Transmog outfits in popups: drag an outfit in from the outfit list at a transmogrifier or from your action bar (or type its name). Clicking it switches to that outfit; clicking the one you're wearing takes it off, as in Blizzard's outfit list. **Show Equipped Gear** can be added too. The outfit you're wearing is highlighted, and the button shows the outfit swap cooldown.
-
-2.2.0-beta2:
-- Equipment sets in popups: drag a set in from the Equipment Manager on the character window (or type its name). Clicking it equips the set, and the set you're wearing is highlighted. Sets belong to one character, so the bar remembers the set by name: the same bar works on every character with a set of that name, and is greyed out on the others.
-
-2.2.0-beta1:
-- Your own icon for a bar's button: **Change...** under the new *Action button* section of the editor opens Blizzard's icon picker for the bar's macro. The bar keeps that icon when you add, remove or reorder entries, and on every character. **Reset**, or picking the **?** icon, goes back to the first entry's icon. A button with its own icon doesn't show a cooldown.
-- Your own tooltip for a bar's button: type it under *Action button*. Hovering the button shows that text and a list of what's in the popup. Leave it blank to show the first entry's tooltip.
-- Changing a bar's macro in Blizzard's macro window now sticks: an icon picked with Change Name/Icon becomes the bar's icon, and a new name renames the bar. Edited macro text is put back right away, with a note saying where the icon and tooltip settings are.
-- Fixed: renaming a bar's macro in the macro window cut it off from the bar, so its popup opened in the middle of the screen.
+Changed:
+- A bar can't be put inside another bar: its popup opened in the middle of the screen. Bars inside bars are planned for 2.3.0.
 - The bar editor is a little taller, to fit the new section.
+
+Fixed:
+- Renaming a bar's macro in the macro window cut it off from the bar, so its popup opened in the middle of the screen.
+- Clicking the big macro icon in the editor while holding something picked up the macro and left the other thing on the cursor.
+
+## 2.1.1
+
+- Same addon as 2.1.0, re-released with a cleaned-up release history. Nothing in the addon changed.
 
 ## 2.1.0
 
