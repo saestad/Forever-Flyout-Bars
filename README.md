@@ -115,7 +115,7 @@ The bar list shows each bar's icon, entry count and status: green check = on an 
 Messages about what you just did (added, removed, errors) show in the editor under the grid. When the editor is closed they go to chat.
 
 Action button (the macro's button on your action bar):
-- **Icon**: **Change...** opens Blizzard's icon picker for the bar's macro. The bar keeps the icon you pick when you add, remove or reorder entries, and on every character. Ctrl-clicking an entry in the grid uses that entry's icon instead. **Reset** goes back to the first entry's icon. Picking the **?** icon goes back to the gold-framed entry's icon. With its own icon, the button doesn't show an entry's cooldown or item count.
+- **Icon**: drop a spell, item, toy, mount, macro, equipment set or outfit on the icon slot (or on the macro icon at the top) to use its icon. It doesn't need to be on the bar. If it is, the button also shows its cooldown, as with ctrl-click. **Change...** (or clicking the slot) opens Blizzard's icon picker for the bar's macro. The bar keeps the icon you pick when you add, remove or reorder entries, and on every character. Ctrl-clicking an entry in the grid uses that entry's icon instead. **Reset** goes back to the first entry's icon. Picking the **?** icon goes back to the gold-framed entry's icon. With its own icon, the button doesn't show an entry's cooldown or item count.
 - **Tooltip**: text shown when you hover over the button, with a list of what's in the popup below it. Leave it blank to show the gold-framed entry's tooltip.
 
 Options per bar:

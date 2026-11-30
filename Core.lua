@@ -468,8 +468,9 @@ function ns:ButtonEntry(bar)
 end
 
 -- Ctrl-click in the editor: this entry gives the button its icon, cooldown and tooltip, wherever it is
--- on the bar. It replaces the bar's own icon. Ctrl-clicking the picked entry again goes back to the first entry.
-function ns:SetButtonEntry(bar, index)
+-- on the bar. It replaces the bar's own icon. Ctrl-clicking the picked entry again goes back to the first
+-- entry; with keep (a drop on the editor's icon slot), it stays picked.
+function ns:SetButtonEntry(bar, index, keep)
     if not self:CheckCombat() then return end
     local e = bar.entries[index]
     if not e then return end
@@ -477,7 +478,7 @@ function ns:SetButtonEntry(bar, index)
     local _, current = self:ButtonEntry(bar)
     local msg
     if current == index and not bar.icon then
-        if not bar.buttonEntry then
+        if keep or not bar.buttonEntry then
             self:Notify(("%s already sets the button's icon. Ctrl-click another entry to use that one."):format(name), "info")
             return
         end

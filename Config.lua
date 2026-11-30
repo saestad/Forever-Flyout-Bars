@@ -215,13 +215,44 @@ function ns:ConfigDrop(index)
     end
 end
 
--- Highlight the grid while the cursor holds something we can accept.
+-- Something dropped on the icon slot (or the macro icon in the header): its icon becomes the button's
+-- own icon. Something that's on the bar already becomes the button entry instead, as with ctrl-click,
+-- so the button also shows its cooldown.
+function ns:IconDrop()
+    local bar = SelectedBar()
+    if not bar or not GetCursorInfo() then return end
+    local now = GetTime()
+    if lastDrop == now then return end
+    lastDrop = now
+    if not self:CheckCombat() then return end
+
+    local entry, err = self:EntryFromCursor()
+    if not entry then
+        if err then self:Notify(err) end
+        return
+    end
+    local index = self:FindEntry(bar, entry)
+    if index then
+        self:SetButtonEntry(bar, index, true)
+    else
+        local _, icon = self:EntryInfo(entry)
+        if not icon or icon == self.QUESTION_ICON then
+            self:Notify("Couldn't find an icon for " .. (self:EntryInfo(entry)) .. ".")
+            return
+        end
+        self:SetBarIcon(bar, icon)
+    end
+    ClearCursor()
+end
+
+-- Highlight the grid and the icon slot while the cursor holds something we can accept.
 local function UpdateDropHint()
     if not frame or not frame:IsShown() then return end
     local kind = GetCursorInfo()
     local accept = (kind == "spell" or kind == "item" or kind == "mount" or kind == "macro" or kind == "companion"
         or kind == "equipmentset" or kind == "outfit") and SelectedBar() ~= nil
     if accept then SetBorderColor(frame.grid, 1, 0.82, 0, 0.9) else SetBorderColor(frame.grid, 1, 1, 1, 0.15) end
+    if accept then SetBorderColor(frame.iconWell, 1, 0.82, 0, 0.9) else SetBorderColor(frame.iconWell, 0, 0, 0, 0.6) end
     frame.grid.dropText:SetShown(accept)
     frame.gridHint:SetShown(not accept)
 end
@@ -272,7 +303,9 @@ local function StopSlotDrag()
     for _, s in ipairs(frame.slots) do s.dropMark:Hide() end
     local bar = SelectedBar()
     local target = SlotUnderMouse()
-    if bar and target then
+    if bar and frame.iconWell:IsMouseOver() then
+        ns:SetButtonEntry(bar, ghost.from, true) -- an entry dragged onto the icon slot
+    elseif bar and target then
         ns:MoveEntryTo(bar, ghost.from, target.index)
     elseif bar and frame.grid:IsMouseOver() then
         ns:MoveEntryTo(bar, ghost.from, #bar.entries)
@@ -691,8 +724,13 @@ function ns:CreateConfig()
         if bar then ns:PickupBarMacro(bar) end
     end
     macroBtn:SetScript("OnDragStart", Pickup)
-    macroBtn:SetScript("OnClick", Pickup)
-    SetTooltip(macroBtn, "Macro", "Drag (or click) to pick up this bar's macro, then drop it on an action bar.")
+    -- holding something: use its icon (picking up the macro would swap it onto the cursor)
+    macroBtn:SetScript("OnReceiveDrag", function() ns:IconDrop() end)
+    macroBtn:SetScript("OnClick", function()
+        if GetCursorInfo() then ns:IconDrop() else Pickup() end
+    end)
+    SetTooltip(macroBtn, "Macro", "Drag (or click) to pick up this bar's macro, then drop it on an action bar.",
+        "Drop a spell, item or anything else here to use its icon.")
     frame.macroBtn = macroBtn
 
     local nameBox = CreateEditBox(right, 150)
@@ -726,8 +764,33 @@ function ns:CreateConfig()
     CreateHeader(right, "Action button", -62)
 
     CreateLabel(right, "Icon", "GameFontHighlight"):SetPoint("TOPLEFT", 0, -88)
+    -- icon slot: shows the button's icon and takes drops
+    local well = CreateFrame("Button", nil, right)
+    well:SetSize(22, 22)
+    well:SetPoint("TOPLEFT", 66, -84)
+    well.icon = well:CreateTexture(nil, "ARTWORK")
+    well.icon:SetAllPoints()
+    well.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    AddBorder(well, 0, 0, 0, 0.6)
+    well:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    well:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    well:SetMotionScriptsWhileDisabled(true)
+    well:SetScript("OnReceiveDrag", function() ns:IconDrop() end)
+    well:SetScript("OnClick", function(_, button)
+        if GetCursorInfo() then ns:IconDrop() return end
+        local bar = SelectedBar()
+        if not bar then return end
+        if button == "RightButton" then ns:SetBarIcon(bar, nil) else ns:ChooseBarIcon(bar) end
+    end)
+    SetTooltip(well, "Button icon",
+        "Drop a spell, item, toy, mount, macro, equipment set or outfit here to use its icon. "
+            .. "If it's on the bar, the button also shows its cooldown, as with ctrl-click.",
+        "You can also drag an entry here from the grid below.",
+        "Click: Blizzard's icon picker. Right-click: reset.")
+    frame.iconWell = well
+
     local iconBtn = CreateButton(right, "Change...", 80)
-    iconBtn:SetPoint("TOPLEFT", 60, -84)
+    iconBtn:SetPoint("LEFT", well, "RIGHT", 6, 0)
     iconBtn:SetScript("OnClick", function()
         local bar = SelectedBar()
         if bar then ns:ChooseBarIcon(bar) end
@@ -938,7 +1001,7 @@ function ns:CreateConfig()
         local bar = SelectedBar()
         if bar then StaticPopup_Show("FMD_DELETE_BAR", bar.name, nil, bar.id) end
     end)
-    frame.editButtons = { renameBtn, iconBtn, iconReset, addSpell, addItem, addMacro, addGear, pickup, preview, dup, delete, newBtn }
+    frame.editButtons = { renameBtn, well, iconBtn, iconReset, addSpell, addItem, addMacro, addGear, pickup, preview, dup, delete, newBtn }
 
     -- cursor highlight for the grid
     local cursorWatcher = CreateFrame("Frame", nil, frame)
@@ -1012,6 +1075,7 @@ function ns:RefreshConfig()
     if not bar then return end
 
     frame.macroBtn.icon:SetTexture(self:BarIcon(bar))
+    frame.iconWell.icon:SetTexture(self:BarIcon(bar))
     frame.previewBtn:SetText(self:IsPopupShown(bar) and "Hide Popup" or "Show Popup")
     if not frame.nameBox:HasFocus() then frame.nameBox:SetText(bar.name) end
     for dir, b in pairs(frame.dirButtons) do b:SetSelected(dir == bar.direction) end

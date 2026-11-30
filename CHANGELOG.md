@@ -4,6 +4,10 @@
 
 Being tested as Beta and Alpha files on CurseForge. Each one adds to the one before.
 
+2.2.0-alpha5:
+- Icon slot in the *Action button* section: drop a spell, item, toy, mount, macro, equipment set or outfit on it to use its icon for the bar's button. It doesn't need to be on the bar. If it is on the bar, the button also shows its cooldown, as with ctrl-click. You can also drag an entry onto it from the grid. Click the slot for Blizzard's icon picker, right-click to reset.
+- Dropping something on the big macro icon at the top of the editor does the same. Before, clicking it there picked up the macro and left the dropped thing on the cursor.
+
 2.2.0-alpha4:
 - Any entry can give the bar's button its icon: ctrl-click it in the grid. The button then shows that entry's icon, cooldown and tooltip, the same as the first entry did, without moving it to the front. It stays picked when you reorder. The gold frame shows which entry it is. Ctrl-click it again, or click **Reset**, to go back to the first entry. Picking an entry replaces an icon set with **Change...**.
 - **Outfits** button next to Spell, Item and Macro: a menu of this character's transmog outfits (and **Show Equipped Gear**) and equipment sets. Click one to add it, or click a ticked one to remove it. No need to put it on an action bar or stand at a transmogrifier first.
