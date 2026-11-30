@@ -561,35 +561,25 @@ end
 local function UpdateIconSearch()
     if not search.index then return end
     local text = strtrim(search.box:GetText() or "")
-    -- ask for a few extra: spell icons the game can't draw are skipped below
-    local results, total = ns:SearchIcons(search.index, text, #search.buttons + 40)
-    local shown = 0
-    for _, item in ipairs(results) do
-        if shown == #search.buttons then break end
-        -- spells from unreleased content can point at an icon file that was never shipped (a green
-        -- square); SetTexture returns false for a file it can't load
-        if item.source ~= "Spell" or search.probe:SetTexture(item.icon) ~= false then
-            shown = shown + 1
-            local b = search.buttons[shown]
-            b.item = item
-            b.icon:SetTexture(item.icon)
+    local results, total = ns:SearchIcons(search.index, text, #search.buttons)
+    local shown = #results
+    for i, b in ipairs(search.buttons) do
+        b.item = results[i]
+        if b.item then
+            b.icon:SetTexture(b.item.icon)
             b:Show()
         else
-            total = total - 1
+            b:Hide()
         end
     end
-    for i = shown + 1, #search.buttons do
-        search.buttons[i].item = nil
-        search.buttons[i]:Hide()
-    end
 
-    local scanned, progress = ns:SpellScanProgress()
+    local scanned, progress, spellIcons = ns:SpellScanProgress()
     local msg, font = nil, "GameFontNormalSmall"
     if not scanned then
         msg = ("Reading all spells in the game: %d%%. More results appear as it goes."):format(progress * 100)
     elseif text == "" then
-        msg = "Showing your own spells, items, toys and mounts. Type to search every spell and mount in the game, "
-            .. "or an item or icon ID."
+        msg = ("Showing your own spells, items, toys and mounts. Type to search every spell and mount in the "
+            .. "game (%d icons), or an item or icon ID."):format(spellIcons)
     else
         font = "GameFontDisableSmall"
         if total <= 0 then
@@ -621,11 +611,6 @@ local function CreateIconSearch()
     local close = CreateFrame("Button", nil, search, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
     close:SetScript("OnClick", CloseIconSearch)
-    -- invisible texture, only used to check whether an icon file can be loaded
-    search.probe = search:CreateTexture(nil, "BACKGROUND")
-    search.probe:SetSize(1, 1)
-    search.probe:SetPoint("TOPLEFT")
-    search.probe:SetAlpha(0)
 
     -- while all spells are being read (the first time the search opens), show the progress and
     -- refresh the results now and then, and once more when it's done
@@ -633,7 +618,7 @@ local function CreateIconSearch()
     ns.OnSpellScanProgress = function()
         if not search:IsShown() then return end
         local done = ns:SpellScanProgress()
-        if done or GetTime() - lastRefresh > 1 then
+        if done or GetTime() - lastRefresh > 0.2 then
             lastRefresh = GetTime()
             UpdateIconSearch()
         end

@@ -161,8 +161,33 @@ local function IsJunk(name)
         or name:find("[PH]", 1, true) or name:find("^[zZ][zZ]") or name:lower():find("deprecated", 1, true)
 end
 
+-- The icons in Blizzard's icon picker: the icon files the game actually has. Spells from unreleased
+-- content can point at an icon file that was never shipped (it shows as a green square), and the game
+-- doesn't say so when it's loaded, so only spells with an icon from this list are kept.
+-- nil when the list can't be had (then every spell is kept).
+local function ShippedIcons()
+    local list = {}
+    for _, fn in ipairs({ "GetLooseMacroIcons", "GetLooseMacroItemIcons", "GetMacroIcons", "GetMacroItemIcons" }) do
+        local f = _G[fn]
+        if type(f) == "function" then
+            local ok, returned = pcall(f, list) -- fills the table it's given
+            if ok and type(returned) == "table" and returned ~= list then -- older clients return one
+                for _, icon in ipairs(returned) do list[#list + 1] = icon end
+            end
+        end
+    end
+    local set, numbers = {}, 0
+    for _, icon in ipairs(list) do
+        set[icon] = true
+        if type(icon) == "number" then numbers = numbers + 1 end
+    end
+    if numbers < 1000 then return nil end -- not file IDs, or hardly any: can't tell
+    return set
+end
+
 local function ScanStep()
     local getName, getIcon, question = ns.GetSpellName, ns.GetSpellIcon, ns.QUESTION_ICON
+    local shipped = spells.shipped
     local start = debugprofilestop()
     local id = spells.nextID
     while id <= MAX_SPELL_ID do
@@ -170,7 +195,7 @@ local function ScanStep()
         local name = getName(id)
         if name and name ~= "" and not IsJunk(name) then
             local icon = getIcon(id)
-            if icon and icon ~= 0 and icon ~= question then
+            if icon and icon ~= 0 and icon ~= question and (not shipped or shipped[icon]) then
                 local lower = name:lower()
                 local i = spells.byIcon[icon]
                 if not i then
@@ -202,7 +227,7 @@ local function OnScanUpdate(self)
         if scanErrors > 50 or spells.nextID > MAX_SPELL_ID then spells.done = true end
     end
     if spells.done then
-        spells.byIcon, spells.count = nil, nil
+        spells.byIcon, spells.count, spells.shipped = nil, nil, nil
         self:SetScript("OnUpdate", nil)
     end
     if ns.OnSpellScanProgress then ns.OnSpellScanProgress() end
@@ -211,13 +236,15 @@ end
 -- Start reading all spells, if that hasn't been done yet this session.
 function ns:StartSpellScan()
     if spells.done or scanner then return end
+    local ok, shipped = pcall(ShippedIcons)
+    spells.shipped = ok and shipped or nil
     scanner = CreateFrame("Frame")
     scanner:SetScript("OnUpdate", OnScanUpdate)
 end
 
--- Whether all spells have been read, and how far along it is (0 to 1).
+-- Whether all spells have been read, how far along it is (0 to 1), and how many spell icons it found.
 function ns:SpellScanProgress()
-    return spells.done, math.min(1, (spells.nextID - 1) / MAX_SPELL_ID)
+    return spells.done, math.min(1, (spells.nextID - 1) / MAX_SPELL_ID), #spells.icon
 end
 
 -- Items whose names contain every word of the text (any case), up to max. Second return: how many

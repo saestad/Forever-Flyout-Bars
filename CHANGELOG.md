@@ -4,6 +4,10 @@
 
 Being tested as Beta and Alpha files on CurseForge. Each one adds to the one before.
 
+2.2.0-alpha10:
+- Icon search: green squares are filtered a new way. The game doesn't report icon files it doesn't have, so the alpha9 check didn't work. Now only spells whose icon is in Blizzard's icon picker are kept, since that list only has icon files the game ships.
+- Icon search: with nothing typed, the text under the icons also says how many spell icons were found, so you can see the spell list was read in full. The reading progress there updates more often (it usually takes about a second).
+
 2.2.0-alpha9:
 - Icon search: the progress of reading all spells now shows under the icons, where it's easier to see. With nothing typed, the text there says what's listed (your own spells, items, toys and mounts) and that typing searches every spell in the game.
 - Icon search: spells from unreleased content whose icon file isn't in the game (green squares) are left out, if the game reports them as missing.
