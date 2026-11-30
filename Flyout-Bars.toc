@@ -15,6 +15,7 @@
 
 Core.lua
 Popup.lua
+IconSearch.lua
 Config.lua
 Launcher.lua
 

@@ -4,6 +4,9 @@
 
 Being tested as Beta and Alpha files on CurseForge. Each one adds to the one before.
 
+2.2.0-alpha6:
+- Icon search: **Change...** (or clicking the icon slot) opens a search over the editor. Type part of a name to find icons from your spellbook, equipped gear, bags, macros, equipment sets, outfits, toys and all mounts, or type a spell, item or icon file ID, or an icon file name. Click an icon to use it; one of the bar's own entries is picked as with ctrl-click, so the button also shows its cooldown. Enter picks the first result. **All icons...** opens Blizzard's icon picker, which has every icon but no search.
+
 2.2.0-alpha5:
 - Icon slot in the *Action button* section: drop a spell, item, toy, mount, macro, equipment set or outfit on it to use its icon for the bar's button. It doesn't need to be on the bar. If it is on the bar, the button also shows its cooldown, as with ctrl-click. You can also drag an entry onto it from the grid. Click the slot for Blizzard's icon picker, right-click to reset.
 - Dropping something on the big macro icon at the top of the editor does the same. Before, clicking it there picked up the macro and left the dropped thing on the cursor.

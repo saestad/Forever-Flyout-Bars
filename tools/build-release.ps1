@@ -17,7 +17,7 @@ $folder = "Flyout-Bars"
 # zip folder -> source folder (relative to the repo root) and the files to take from it
 $packages = @(
     @{ Folder = $folder; Source = "."; Files = @(
-        "$folder.toc", "Core.lua", "Popup.lua", "Config.lua", "Launcher.lua",
+        "$folder.toc", "Core.lua", "Popup.lua", "IconSearch.lua", "Config.lua", "Launcher.lua",
         "Media\Icon.tga", "LICENSE", "README.md", "CHANGELOG.md"
     ) },
     @{ Folder = "ForeverMacroDropdown"; Source = "Legacy\ForeverMacroDropdown"; Files = @(

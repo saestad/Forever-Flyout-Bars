@@ -80,6 +80,11 @@ local function GetItemIcon(id)
 end
 
 ns.GetSpellName = GetSpellName
+ns.GetSpellIcon = GetSpellIcon
+ns.LookupSpellID = LookupSpellID
+ns.LookupItemID = LookupItemID
+ns.GetItemName = GetItemName
+ns.GetItemIcon = GetItemIcon
 
 ---------------------------------------------------------------------------
 -- Utilities

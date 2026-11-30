@@ -524,6 +524,142 @@ local function OpenGearMenu(owner)
 end
 
 ---------------------------------------------------------------------------
+-- Icon search panel (Change... and the icon slot): find an icon by name (see IconSearch.lua)
+---------------------------------------------------------------------------
+
+local SEARCH_COLS, SEARCH_ROWS, SEARCH_SIZE, SEARCH_GAP = 10, 6, 34, 5
+local search
+
+local function CloseIconSearch()
+    if search then search:Hide() end
+end
+
+local function PickSearchResult(item)
+    local bar = SelectedBar()
+    if not bar or not item then return end
+    local index = item.entry and ns:FindEntry(bar, item.entry)
+    if index then
+        ns:SetButtonEntry(bar, index, true) -- on the bar: also show its cooldown
+    else
+        ns:SetBarIcon(bar, item.icon)
+    end
+    CloseIconSearch()
+end
+
+local function UpdateIconSearch()
+    if not search.index then return end
+    local text = strtrim(search.box:GetText() or "")
+    local results, total = ns:SearchIcons(search.index, text, #search.buttons)
+    for i, b in ipairs(search.buttons) do
+        b.item = results[i]
+        if b.item then
+            b.icon:SetTexture(b.item.icon)
+            b:Show()
+        else
+            b:Hide()
+        end
+    end
+    if text == "" then
+        search.footer:SetText("Type to search your spells, gear, bags, macros, toys and mounts.")
+    elseif total == 0 then
+        search.footer:SetText("Nothing found. Try a spell or item ID, or an icon file name.")
+    elseif total > #results then
+        search.footer:SetText(("Showing %d of %d. Type more to narrow it down."):format(#results, total))
+    else
+        search.footer:SetText(total == 1 and "1 icon" or (total .. " icons"))
+    end
+end
+
+local function CreateIconSearch()
+    search = CreateFrame("Frame", nil, frame)
+    local gridW = SEARCH_COLS * (SEARCH_SIZE + SEARCH_GAP) - SEARCH_GAP
+    local gridH = SEARCH_ROWS * (SEARCH_SIZE + SEARCH_GAP) - SEARCH_GAP
+    search:SetSize(gridW + 20, gridH + 94)
+    search:SetPoint("TOPLEFT", frame.iconWell, "BOTTOMLEFT", -66, -6) -- left edge of the editor's right side
+    search:SetFrameLevel(frame:GetFrameLevel() + 100)
+    search:EnableMouse(true) -- clicks don't go through to the editor underneath
+    local bg = search:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0.05, 0.05, 0.07, 0.97)
+    AddBorder(search, 1, 0.82, 0, 0.5)
+
+    CreateLabel(search, "Choose an icon", "GameFontNormal"):SetPoint("TOPLEFT", 10, -10)
+    local close = CreateFrame("Button", nil, search, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 2, 2)
+    close:SetScript("OnClick", CloseIconSearch)
+
+    local box = CreateEditBox(search, 250)
+    box:SetPoint("TOPLEFT", 16, -34)
+    AddPlaceholder(box, "Spell, item, mount or macro name, or an ID")
+    box:HookScript("OnTextChanged", UpdateIconSearch) -- SetScript would drop the placeholder's hook
+    box:SetScript("OnEscapePressed", CloseIconSearch)
+    box:SetScript("OnEnterPressed", function() PickSearchResult(search.buttons[1].item) end)
+    search.box = box
+
+    local browse = CreateButton(search, "All icons...", 110)
+    browse:SetPoint("LEFT", box, "RIGHT", 10, 0)
+    browse:SetScript("OnClick", function()
+        local bar = SelectedBar()
+        CloseIconSearch()
+        if bar then ns:ChooseBarIcon(bar) end
+    end)
+    SetTooltip(browse, "All icons", "Opens Blizzard's icon picker for the bar's macro. It has every icon, but no search.")
+
+    search.buttons = {}
+    for i = 1, SEARCH_COLS * SEARCH_ROWS do
+        local b = CreateFrame("Button", nil, search)
+        b:SetSize(SEARCH_SIZE, SEARCH_SIZE)
+        local col, row = (i - 1) % SEARCH_COLS, math.floor((i - 1) / SEARCH_COLS)
+        b:SetPoint("TOPLEFT", 10 + col * (SEARCH_SIZE + SEARCH_GAP), -64 - row * (SEARCH_SIZE + SEARCH_GAP))
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetAllPoints()
+        b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+        b:SetScript("OnClick", function(self) PickSearchResult(self.item) end)
+        b:SetScript("OnEnter", function(self)
+            local item = self.item
+            if not item then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(item.name, 1, 1, 1)
+            GameTooltip:AddLine(item.source, 0.6, 0.6, 0.6)
+            if item.entry then
+                GameTooltip:AddLine("Click: use this entry. The button also shows its cooldown.", 0.5, 0.8, 1, true)
+            else
+                GameTooltip:AddLine("Click: use this icon", 0.5, 0.8, 1)
+            end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", GameTooltip_Hide)
+        search.buttons[i] = b
+    end
+
+    search.footer = CreateLabel(search, "", "GameFontDisableSmall")
+    search.footer:SetPoint("BOTTOMLEFT", 10, 10)
+    search.footer:SetPoint("RIGHT", search, "RIGHT", -10, 0)
+    search.footer:SetWordWrap(false)
+
+    search:SetScript("OnHide", function(self) self.index = nil end) -- the next open collects again
+    frame:HookScript("OnHide", CloseIconSearch)
+end
+
+-- Open (or close) the icon search panel for the selected bar.
+function ns:ToggleIconSearch()
+    if search and search:IsShown() then
+        CloseIconSearch()
+        return
+    end
+    local bar = SelectedBar()
+    if not bar or not self:CheckCombat() then return end
+    if not search then CreateIconSearch() end
+    search.barId = bar.id
+    search.index = self:BuildIconIndex(bar)
+    search:Show()
+    search.box:SetText("")
+    search.box:SetFocus()
+    UpdateIconSearch()
+end
+
+---------------------------------------------------------------------------
 -- Window
 ---------------------------------------------------------------------------
 
@@ -780,25 +916,23 @@ function ns:CreateConfig()
         if GetCursorInfo() then ns:IconDrop() return end
         local bar = SelectedBar()
         if not bar then return end
-        if button == "RightButton" then ns:SetBarIcon(bar, nil) else ns:ChooseBarIcon(bar) end
+        if button == "RightButton" then ns:SetBarIcon(bar, nil) else ns:ToggleIconSearch() end
     end)
     SetTooltip(well, "Button icon",
         "Drop a spell, item, toy, mount, macro, equipment set or outfit here to use its icon. "
             .. "If it's on the bar, the button also shows its cooldown, as with ctrl-click.",
         "You can also drag an entry here from the grid below.",
-        "Click: Blizzard's icon picker. Right-click: reset.")
+        "Click: search for an icon. Right-click: reset.")
     frame.iconWell = well
 
     local iconBtn = CreateButton(right, "Change...", 80)
     iconBtn:SetPoint("LEFT", well, "RIGHT", 6, 0)
-    iconBtn:SetScript("OnClick", function()
-        local bar = SelectedBar()
-        if bar then ns:ChooseBarIcon(bar) end
-    end)
+    iconBtn:SetScript("OnClick", function() ns:ToggleIconSearch() end)
     iconBtn:SetMotionScriptsWhileDisabled(true)
     SetTooltip(iconBtn, "Change icon",
-        "Opens Blizzard's icon picker for this bar's macro. The bar keeps the icon you pick, also when you change the bar.",
-        "Pick the ? icon to use the gold-framed entry's icon again. Ctrl-click an entry below to use its icon instead.")
+        "Search for an icon by the name of a spell, item, mount, toy or macro, or by ID. "
+            .. "The bar keeps the icon you pick, also when you change the bar.",
+        "All icons... in the search opens Blizzard's icon picker. Ctrl-click an entry below to use its icon instead.")
     local iconReset = CreateButton(right, "Reset", 60)
     iconReset:SetPoint("LEFT", iconBtn, "RIGHT", 4, 0)
     iconReset:SetScript("OnClick", function()
@@ -1072,6 +1206,7 @@ function ns:RefreshConfig()
     frame.right:SetShown(bar ~= nil)
     frame.empty:SetShown(bar == nil)
     UpdateDropHint()
+    if search and search:IsShown() and (not bar or search.barId ~= bar.id or inCombat) then CloseIconSearch() end
     if not bar then return end
 
     frame.macroBtn.icon:SetTexture(self:BarIcon(bar))
