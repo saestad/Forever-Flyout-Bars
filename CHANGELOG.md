@@ -1,8 +1,12 @@
 # Changelog
 
-## 2.2.0 (in beta)
+## 2.2.0 (in testing)
 
-Being tested as Beta files on CurseForge. Each beta adds to the one before.
+Being tested as Beta and Alpha files on CurseForge. Each one adds to the one before.
+
+2.2.0-alpha4:
+- Any entry can give the bar's button its icon: ctrl-click it in the grid. The button then shows that entry's icon, cooldown and tooltip, the same as the first entry did, without moving it to the front. It stays picked when you reorder. The gold frame shows which entry it is. Ctrl-click it again, or click **Reset**, to go back to the first entry. Picking an entry replaces an icon set with **Change...**.
+- **Outfits** button next to Spell, Item and Macro: a menu of this character's transmog outfits (and **Show Equipped Gear**) and equipment sets. Click one to add it, or click a ticked one to remove it. No need to put it on an action bar or stand at a transmogrifier first.
 
 2.2.0-beta3:
 - Transmog outfits in popups: drag an outfit in from the outfit list at a transmogrifier or from your action bar (or type its name). Clicking it switches to that outfit; clicking the one you're wearing takes it off, as in Blizzard's outfit list. **Show Equipped Gear** can be added too. The outfit you're wearing is highlighted, and the button shows the outfit swap cooldown.

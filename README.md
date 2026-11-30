@@ -17,7 +17,7 @@ I've tried several addons like this one, but none felt polished, configurable or
 - **Up to 24 buttons per flyout**, with as many flyouts as you have macro slots
 - **Opens up, down, left or right**, as a single line or a grid with as many columns/rows as you want
 - **Anything you can drag**: spells, items, toys, mounts, your own macros, equipment sets and transmog outfits
-- **Your own icon and tooltip** if you want them: give a flyout's button a generic icon and its own tooltip text, or let it show the first entry's icon and cooldown
+- **Your own icon and tooltip** if you want them: give a flyout's button a generic icon and its own tooltip text, or let it show the icon and cooldown of any entry in it
 - **Shows cooldowns and item counts**, and tints buttons when you lack mana or can't use them, like the default bars
 - **Works in combat**: opening the flyout and casting from it are fully supported
 - **Sits next to the action button you clicked** and matches its size, on Blizzard bars, Bartender4 and ElvUI
@@ -29,10 +29,10 @@ I've tried several addons like this one, but none felt polished, configurable or
 Type **/fbar** and the editor opens next to Blizzard's macro window.
 
 1. Create a flyout and give it a name.
-2. Drag spells, items, toys, mounts, macros, equipment sets or transmog outfits into its grid. You can also type a name or ID.
+2. Drag spells, items, toys, mounts, macros, equipment sets or transmog outfits into its grid. You can also type a name or ID, or pick outfits and equipment sets from the **Outfits** menu.
 3. Drag the flyout's icon onto your action bar.
 
-While the editor is open, your flyouts stay open, so you can see every change on your action bar as you make it. Drag to reorder, right-click to remove. The first entry sets the button's icon and cooldown, unless you give the flyout an icon of its own.
+While the editor is open, your flyouts stay open, so you can see every change on your action bar as you make it. Drag to reorder, right-click to remove. The first entry sets the button's icon and cooldown, unless you ctrl-click another entry to use that one, or give the flyout an icon of its own.
 
 The editor makes room for the spellbook and professions windows, so you can drag spells straight across.
 
@@ -88,14 +88,16 @@ How the two windows go together:
 ## Use
 
 1. Type a name in **New bar** (max 16 characters, which is also the macro name) and click **Create**. This also creates the macro.
-2. Drag spells, items, toys, mounts, macros, equipment sets or transmog outfits into the grid. You can also type a name or ID, or shift-click a link into the box under the grid. Enter adds the first match (spell, then item, macro, equipment set and outfit). The **Spell**, **Item** and **Macro** buttons say which kind you mean. Use them when a name is both a spell and an item, such as Hearthstone. Equipment sets are easiest to drag in from the Equipment Manager on the character window, since a set is often named like a spell (Fishing, say).
+2. Drag spells, items, toys, mounts, macros, equipment sets or transmog outfits into the grid. You can also type a name or ID, or shift-click a link into the box under the grid. Enter adds the first match (spell, then item, macro, equipment set and outfit). The **Spell**, **Item** and **Macro** buttons say which kind you mean. Use them when a name is both a spell and an item, such as Hearthstone. The **Outfits** button lists this character's transmog outfits and equipment sets: click one to add it, or a ticked one to remove it. That's the easiest way to add a set, since a set is often named like a spell (Fishing, say).
 3. Choose where the popup opens: **Up**, **Down**, **Left** or **Right**.
 4. Drag the macro icon (top left of the editor), the bar in the list, or click **Pick Up Macro**, and drop it on an action bar.
 5. Click that action button to open the popup, and click it again to close.
 
 Grid:
 - Drag an entry to another slot to reorder.
-- Shift-click an entry to make it first. The first entry (gold frame) sets the macro's icon and cooldown, unless the bar has its own icon.
+- Ctrl-click an entry to use it for the button: it sets the macro's icon, cooldown and tooltip from wherever it is in the grid, also after you reorder. Ctrl-click it again, or click **Reset**, to go back to the first entry.
+- The entry that sets the button has a gold frame. A bar with its own icon has none.
+- Shift-click an entry to make it first.
 - Right-click removes an entry.
 
 Equipment sets:
@@ -104,7 +106,7 @@ Equipment sets:
 - The game doesn't let you change armor in combat, only weapons.
 
 Transmog outfits:
-- Drag an outfit in from the outfit list at a transmogrifier, or from your action bar. The **Show Equipped Gear** button there can be dragged in too.
+- Pick an outfit from the **Outfits** menu under the grid, or drag one in from the outfit list at a transmogrifier or from your action bar. **Show Equipped Gear** can be added the same ways.
 - Clicking an outfit in the popup switches to it, like an outfit on your action bar. Clicking the outfit you're already wearing takes it off, as in Blizzard's outfit list. The outfit you're wearing is highlighted, and the button shows the outfit swap cooldown.
 - An outfit this character doesn't have (looked up by name on other characters) is greyed out.
 
@@ -113,8 +115,8 @@ The bar list shows each bar's icon, entry count and status: green check = on an 
 Messages about what you just did (added, removed, errors) show in the editor under the grid. When the editor is closed they go to chat.
 
 Action button (the macro's button on your action bar):
-- **Icon**: **Change...** opens Blizzard's icon picker for the bar's macro. The bar keeps the icon you pick when you add, remove or reorder entries, and on every character. **Reset**, or picking the **?** icon, goes back to the first entry's icon. With its own icon, the button doesn't show the first entry's cooldown or item count.
-- **Tooltip**: text shown when you hover over the button, with a list of what's in the popup below it. Leave it blank to show the first entry's tooltip.
+- **Icon**: **Change...** opens Blizzard's icon picker for the bar's macro. The bar keeps the icon you pick when you add, remove or reorder entries, and on every character. Ctrl-clicking an entry in the grid uses that entry's icon instead. **Reset** goes back to the first entry's icon. Picking the **?** icon goes back to the gold-framed entry's icon. With its own icon, the button doesn't show an entry's cooldown or item count.
+- **Tooltip**: text shown when you hover over the button, with a list of what's in the popup below it. Leave it blank to show the gold-framed entry's tooltip.
 
 Options per bar:
 - **Columns / Rows**: how many columns a vertical popup has (or rows, for a horizontal one). Entries fill the line nearest the action button first, then the popup grows in its direction. For example, opening up with 3 columns puts entries 1-3 in the bottom row, 4-6 above them, and so on. 1 = a single line.
@@ -189,7 +191,7 @@ On the very first login after installing (no saved bars at all), the bar editor 
 - Each bar has a hidden secure button `FMDToggle<id>`. The macro is `/click FMDToggle<id>`, which runs a secure snippet to show or hide the popup. The popup's buttons are `SecureActionButtonTemplate` buttons.
 - The popup anchors to the action button that holds the macro, and its buttons match that button's size and scale. It supports Blizzard bars and LibActionButton bars (Bartender4, ElvUI). If the macro isn't on a visible bar, the popup opens near screen centre.
 - Bars can't be edited during combat (a Blizzard restriction). The editor shows "In combat - editing paused" and greys out. Changes made by events during combat are applied when combat ends.
-- The addon writes the macro text. The macro is `#showtooltip <first entry>` (for spells and items, which gives the icon and cooldown) followed by the `/click` line. A bar with its own icon leaves out `#showtooltip`, since it would replace the macro's icon.
+- The addon writes the macro text. The macro is `#showtooltip <entry>`, for the first entry or the one picked with ctrl-click (for spells and items, which gives the icon and cooldown), followed by the `/click` line. A bar with its own icon leaves out `#showtooltip`, since it would replace the macro's icon.
 - Changes made to a bar's macro outside the addon are caught by a post-hook on `EditMacro`: a new icon (from Change Name/Icon) becomes the bar's icon, a new name renames the bar, and edited text is put back. **Change...** in the editor selects the macro in the macro window and clicks Change Name/Icon for you.
 - A bar's own tooltip comes from a post-hook on `GameTooltip:SetAction`, which Blizzard's and LibActionButton's action buttons use to show their tooltips. It only changes the tooltip of buttons that hold one of the addon's macros, and only when that bar has its own tooltip or icon.
 - While the editor is open, each popup has an `fmd-editing` attribute set. The secure toggle then skips registering auto-hide, and auto-hide on an already open popup is cancelled with `SecureHandlerExecute`. It is re-armed when the editor closes.

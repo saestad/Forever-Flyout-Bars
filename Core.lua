@@ -389,6 +389,58 @@ function ns:AddEntry(bar, entry, pos)
     return true
 end
 
+-- The index of an entry like this one on the bar, or nil.
+function ns:FindEntry(bar, entry)
+    for i, e in ipairs(bar.entries) do
+        if SameEntry(e, entry) then return i end
+    end
+end
+
+-- Add the entry, or remove it if it's on the bar already (the editor's Outfits menu).
+function ns:ToggleEntry(bar, entry)
+    if not bar then return end
+    local i = self:FindEntry(bar, entry)
+    if i then
+        self:RemoveEntry(bar, i)
+    else
+        self:AddEntry(bar, { type = entry.type, id = entry.id, name = entry.name })
+    end
+end
+
+-- What the editor's Outfits menu lists: this character's transmog outfits (with Show Equipped Gear last)
+-- and equipment sets. Each item: { entry, name, icon, disabled }. The third return is false when the
+-- game has no way to list outfits.
+function ns:GearMenuItems()
+    local outfits, sets = {}, {}
+    local canList = OutfitAPI and OutfitAPI.GetOutfitsInfo and true or false
+    if canList then
+        local list = OutfitAPI.GetOutfitsInfo() or {}
+        local sorted = {}
+        for _, info in ipairs(list) do sorted[#sorted + 1] = info end
+        table.sort(sorted, function(a, b)
+            return (a.playerFacingOutfitIndex or a.outfitID or 0) < (b.playerFacingOutfitIndex or b.outfitID or 0)
+        end)
+        for _, info in ipairs(sorted) do
+            if info.outfitID and info.name then
+                outfits[#outfits + 1] = { entry = { type = "outfit", id = info.outfitID, name = info.name },
+                    name = info.name, icon = info.icon, disabled = info.isDisabled }
+            end
+        end
+        local gear = OutfitEntry(0)
+        local name, icon = self:EntryInfo(gear)
+        outfits[#outfits + 1] = { entry = gear, name = name, icon = icon }
+    end
+    if C_EquipmentSet and C_EquipmentSet.GetEquipmentSetIDs then
+        for _, id in ipairs(C_EquipmentSet.GetEquipmentSetIDs() or {}) do
+            local name, icon = C_EquipmentSet.GetEquipmentSetInfo(id)
+            if type(name) == "string" and name ~= "" then
+                sets[#sets + 1] = { entry = { type = "equipset", name = name }, name = name, icon = icon }
+            end
+        end
+    end
+    return outfits, sets, canList
+end
+
 -- Move an entry to a new position (used by drag-to-reorder in the grid).
 function ns:MoveEntryTo(bar, from, to)
     if not self:CheckCombat() then return end
@@ -402,10 +454,50 @@ function ns:MoveEntryTo(bar, from, to)
     return true
 end
 
+-- The entry that gives the bar's action button its icon, cooldown and tooltip: the one picked with
+-- ctrl-click in the editor (bar.buttonEntry, found wherever it is on the bar), or the first entry.
+-- Second return: its index.
+function ns:ButtonEntry(bar)
+    local pick = bar.buttonEntry
+    if pick then
+        for i, e in ipairs(bar.entries) do
+            if SameEntry(e, pick) then return e, i end
+        end
+    end
+    if bar.entries[1] then return bar.entries[1], 1 end
+end
+
+-- Ctrl-click in the editor: this entry gives the button its icon, cooldown and tooltip, wherever it is
+-- on the bar. It replaces the bar's own icon. Ctrl-clicking the picked entry again goes back to the first entry.
+function ns:SetButtonEntry(bar, index)
+    if not self:CheckCombat() then return end
+    local e = bar.entries[index]
+    if not e then return end
+    local name = (self:EntryInfo(e))
+    local _, current = self:ButtonEntry(bar)
+    local msg
+    if current == index and not bar.icon then
+        if not bar.buttonEntry then
+            self:Notify(("%s already sets the button's icon. Ctrl-click another entry to use that one."):format(name), "info")
+            return
+        end
+        bar.buttonEntry = nil
+        msg = ("\"%s\" shows its first entry's icon and cooldown again."):format(bar.name)
+    else
+        bar.buttonEntry = { type = e.type, id = e.id, name = e.name }
+        bar.icon = nil
+        msg = ("\"%s\" shows the icon and cooldown of %s."):format(bar.name, name)
+    end
+    self:SyncMacro(bar, false, true)
+    self:RefreshConfig()
+    self:Notify(msg, "ok")
+end
+
 function ns:RemoveEntry(bar, index)
     if not self:CheckCombat() then return end
     local e = bar.entries[index]
     if e then
+        if bar.buttonEntry and SameEntry(e, bar.buttonEntry) then bar.buttonEntry = nil end
         tremove(bar.entries, index)
         self:OnBarChanged(bar)
         self:Notify("Removed " .. (self:EntryInfo(e)) .. ".", "info")
@@ -484,6 +576,8 @@ function ns:DuplicateBar(src)
     self.db.nextId = self.db.nextId + 1
     for k in pairs(DEFAULTS) do bar[k] = src[k] end
     for i, e in ipairs(src.entries) do bar.entries[i] = { type = e.type, id = e.id, name = e.name } end
+    local pick = src.buttonEntry
+    if pick then bar.buttonEntry = { type = pick.type, id = pick.id, name = pick.name } end
     tinsert(self.db.bars, bar)
 
     self:BuildBar(bar)
@@ -510,11 +604,11 @@ function ns:RenameBar(bar, newName)
     return true
 end
 
--- Icon shown for a bar in lists: its own icon if it has one, otherwise the first entry's icon.
+-- Icon shown for a bar in lists: its own icon if it has one, otherwise the button entry's icon.
 function ns:BarIcon(bar)
     if bar.icon then return bar.icon end
-    local first = bar.entries[1]
-    if first then return select(2, self:EntryInfo(first)) end
+    local e = self:ButtonEntry(bar)
+    if e then return select(2, self:EntryInfo(e)) end
     return self.QUESTION_ICON
 end
 
@@ -546,16 +640,16 @@ end
 -- Macros
 ---------------------------------------------------------------------------
 
--- The macro clicks the bar's secure toggle. Without an icon of its own, it also shows the first
+-- The macro clicks the bar's secure toggle. Without an icon of its own, it also shows the button
 -- entry's icon and cooldown via #showtooltip. With one, there's no #showtooltip, so the macro's own
 -- icon shows (#showtooltip would replace it).
 function ns:MacroBody(bar)
-    local first, tip = bar.entries[1], nil
-    if first and not bar.icon then
-        if first.type == "spell" then
-            tip = GetSpellName(first.id)
-        elseif first.type == "item" or first.type == "toy" then
-            tip = "item:" .. first.id
+    local e, tip = self:ButtonEntry(bar), nil
+    if e and not bar.icon then
+        if e.type == "spell" then
+            tip = GetSpellName(e.id)
+        elseif e.type == "item" or e.type == "toy" then
+            tip = "item:" .. e.id
         end
     end
     local body = "/click " .. self.ToggleName(bar)
@@ -563,13 +657,13 @@ function ns:MacroBody(bar)
     return body
 end
 
--- The macro's icon: the bar's own icon, or that of a first entry that #showtooltip can't show
+-- The macro's icon: the bar's own icon, or that of a button entry that #showtooltip can't show
 -- (a macro, equipment set or outfit). "?" lets #showtooltip pick the icon.
 function ns:MacroIcon(bar)
     if bar.icon then return bar.icon end
-    local first = bar.entries[1]
-    if first and (first.type == "macro" or first.type == "equipset" or first.type == "outfit") then
-        local _, icon = self:EntryInfo(first)
+    local e = self:ButtonEntry(bar)
+    if e and (e.type == "macro" or e.type == "equipset" or e.type == "outfit") then
+        local _, icon = self:EntryInfo(e)
         if icon and icon ~= self.QUESTION_ICON then return icon end
     end
     return self.QUESTION_ICON
@@ -642,12 +736,14 @@ function ns:SyncMacro(bar, create, force)
     end
 end
 
--- The bar's own icon for its action button, or nil to use the first entry's icon and cooldown again.
+-- The bar's own icon for its action button, or nil (Reset) to use the first entry's icon and cooldown
+-- again. Reset also drops an entry picked with ctrl-click.
 function ns:SetBarIcon(bar, icon)
     if not self:CheckCombat() then return end
     if IsQuestionMark(icon) then icon = nil end
-    if bar.icon == icon then return end
+    if bar.icon == icon and (icon or not bar.buttonEntry) then return end
     bar.icon = icon
+    if not icon then bar.buttonEntry = nil end
     self:SyncMacro(bar, false, true)
     self:RefreshConfig()
     self:Notify(icon and ("\"%s\" now has its own icon."):format(bar.name)
@@ -680,7 +776,7 @@ local function EditedBar(index, name)
 end
 
 -- Blizzard's macro window (or another addon) changed one of our macros:
---  * a new icon becomes the bar's own icon; the "?" icon goes back to the first entry's icon
+--  * a new icon becomes the bar's own icon; the "?" icon goes back to the button entry's icon
 --  * a new name renames the bar, if it's a valid bar name
 --  * changed text is put back, since the addon writes the macro's text
 function ns:OnMacroEdited(index, name, icon, body)
@@ -694,7 +790,9 @@ function ns:OnMacroEdited(index, name, icon, body)
         if IsQuestionMark(icon) then
             if bar.icon then
                 bar.icon, changed = nil, true
-                msg = ("\"%s\" shows its first entry's icon and cooldown again."):format(bar.name)
+                local e = self:ButtonEntry(bar)
+                msg = ("\"%s\" shows the icon and cooldown of %s again."):format(bar.name,
+                    e and (self:EntryInfo(e)) or "its first entry")
             end
         elseif icon ~= self:MacroIcon(bar) then
             bar.icon, changed = icon, true
@@ -738,7 +836,7 @@ hooksecurefunc("EditMacro", function(...) ns:OnMacroEdited(...) end)
 ---------------------------------------------------------------------------
 
 -- A bar with its own tooltip text shows that, followed by a list of what's in the popup.
--- A bar with its own icon but no tooltip text shows the first entry's tooltip (the macro has no #showtooltip).
+-- A bar with its own icon but no tooltip text shows the button entry's tooltip (the macro has no #showtooltip).
 function ns:FillBarTooltip(tt, bar)
     if bar.tooltip then
         tt:SetText(bar.tooltip, 1, 1, 1, 1, true)
@@ -747,8 +845,8 @@ function ns:FillBarTooltip(tt, bar)
             tt:AddLine(("|T%s:16:16:0:0:64:64:5:59:5:59|t %s"):format(icon, name), 1, 1, 1)
         end
         tt:Show()
-    elseif bar.entries[1] then
-        self:SetEntryTooltip(tt, bar.entries[1])
+    elseif self:ButtonEntry(bar) then
+        self:SetEntryTooltip(tt, (self:ButtonEntry(bar)))
     end
 end
 
@@ -899,7 +997,7 @@ events:SetScript("OnEvent", function(self, event, arg1)
             C_Timer.After(2, function() ns:RunFirstTimeSetup() end)
         end
     elseif event == "EQUIPMENT_SETS_CHANGED" then
-        -- a set was made, changed or deleted: a first entry's set icon (the macro's icon) may have changed
+        -- a set was made, changed or deleted: a button entry's set icon (the macro's icon) may have changed
         ns:SyncAllMacros()
         ns:RefreshConfig()
     elseif event == "TRANSMOG_OUTFITS_CHANGED" then

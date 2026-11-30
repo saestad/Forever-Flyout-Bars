@@ -382,7 +382,7 @@ local function CreateSlot(parent, i)
     s.plus:SetPoint("CENTER")
     s.plus:SetText("+")
 
-    -- gold frame on the first entry: it sets the macro's icon
+    -- gold frame on the button entry: it sets the macro's icon
     AddBorder(s, 0, 0, 0, 0)
 
     s.dropMark = s:CreateTexture(nil, "OVERLAY")
@@ -409,6 +409,8 @@ local function CreateSlot(parent, i)
         if not bar or not bar.entries[self.index] then return end
         if button == "RightButton" then
             ns:RemoveEntry(bar, self.index)
+        elseif IsControlKeyDown() then
+            ns:SetButtonEntry(bar, self.index)
         elseif IsShiftKeyDown() then
             ns:MoveEntryTo(bar, self.index, 1)
         end
@@ -425,18 +427,67 @@ local function CreateSlot(parent, i)
         end
         ns:SetEntryTooltip(GameTooltip, e)
         GameTooltip:AddLine(" ")
-        if self.index == 1 and not bar.icon then
-            GameTooltip:AddLine("First entry: sets the macro's icon and cooldown.", 1, 0.82, 0, true)
+        local _, buttonIndex = ns:ButtonEntry(bar)
+        local isButton = self.index == buttonIndex and not bar.icon
+        if isButton then
+            GameTooltip:AddLine(bar.buttonEntry and "Sets the button's icon, cooldown and tooltip."
+                or "First entry: sets the button's icon, cooldown and tooltip.", 1, 0.82, 0, true)
         end
         GameTooltip:AddLine("Drag: move to another slot", 0.5, 0.8, 1)
+        if not isButton then
+            GameTooltip:AddLine("Ctrl-click: use for the button's icon", 0.5, 0.8, 1)
+        elseif bar.buttonEntry then
+            GameTooltip:AddLine("Ctrl-click: go back to the first entry", 0.5, 0.8, 1)
+        end
         if self.index > 1 then
-            GameTooltip:AddLine(bar.icon and "Shift-click: make first" or "Shift-click: make first (macro icon)", 0.5, 0.8, 1)
+            GameTooltip:AddLine("Shift-click: make first", 0.5, 0.8, 1)
         end
         GameTooltip:AddLine("Right-click: remove", 0.5, 0.8, 1)
         GameTooltip:Show()
     end)
     s:SetScript("OnLeave", GameTooltip_Hide)
     return s
+end
+
+---------------------------------------------------------------------------
+-- Outfits menu: this character's transmog outfits and equipment sets, to add without dragging
+---------------------------------------------------------------------------
+
+local ENTRY_ICON = "|T%s:16:16:0:0:64:64:5:59:5:59|t %s"
+
+local function OpenGearMenu(owner)
+    if not SelectedBar() or not ns:CheckCombat() then return end
+    if not (MenuUtil and MenuUtil.CreateContextMenu) then
+        ns:Notify("Drag an outfit or equipment set onto the grid, or type its name.", "info")
+        return
+    end
+    local outfits, sets, canList = ns:GearMenuItems()
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        local function Note(text)
+            root:CreateButton("|cff808080" .. text .. "|r", function() end):SetEnabled(false)
+        end
+        local function Add(item)
+            local cb = root:CreateCheckbox(ENTRY_ICON:format(item.icon or ns.QUESTION_ICON, item.name),
+                function()
+                    local bar = SelectedBar()
+                    return bar ~= nil and ns:FindEntry(bar, item.entry) ~= nil
+                end,
+                function() ns:ToggleEntry(SelectedBar(), item.entry) end)
+            if item.disabled then cb:SetEnabled(false) end
+        end
+
+        root:CreateTitle("Transmog outfits")
+        if not canList then
+            Note("Drag outfits in from a transmogrifier or your action bar.")
+        else
+            if #outfits <= 1 then Note("This character has no outfits.") end
+            for _, item in ipairs(outfits) do Add(item) end
+        end
+        root:CreateDivider()
+        root:CreateTitle("Equipment sets")
+        if #sets == 0 then Note("This character has no equipment sets.") end
+        for _, item in ipairs(sets) do Add(item) end
+    end)
 end
 
 ---------------------------------------------------------------------------
@@ -684,7 +735,7 @@ function ns:CreateConfig()
     iconBtn:SetMotionScriptsWhileDisabled(true)
     SetTooltip(iconBtn, "Change icon",
         "Opens Blizzard's icon picker for this bar's macro. The bar keeps the icon you pick, also when you change the bar.",
-        "Pick the ? icon to use the first entry's icon again.")
+        "Pick the ? icon to use the gold-framed entry's icon again. Ctrl-click an entry below to use its icon instead.")
     local iconReset = CreateButton(right, "Reset", 60)
     iconReset:SetPoint("LEFT", iconBtn, "RIGHT", 4, 0)
     iconReset:SetScript("OnClick", function()
@@ -692,7 +743,7 @@ function ns:CreateConfig()
         if bar then ns:SetBarIcon(bar, nil) end
     end)
     iconReset:SetMotionScriptsWhileDisabled(true)
-    SetTooltip(iconReset, "Reset icon", "Use the first entry's icon again. It also shows that entry's cooldown.")
+    SetTooltip(iconReset, "Reset icon", "Use the first entry's icon again, also after a ctrl-click picked another entry. It also shows that entry's cooldown.")
     frame.iconReset = iconReset
     frame.iconState = CreateLabel(right, "", "GameFontDisableSmall")
     frame.iconState:SetPoint("LEFT", iconReset, "RIGHT", 8, 0)
@@ -703,7 +754,7 @@ function ns:CreateConfig()
     local tipBox = CreateEditBox(right, 344)
     tipBox:SetPoint("TOPLEFT", 66, -110)
     tipBox:SetMaxLetters(80)
-    AddPlaceholder(tipBox, "Blank: the first entry's tooltip")
+    AddPlaceholder(tipBox, "Blank: the gold-framed entry's tooltip")
     -- remember which bar is being edited, in case another bar is selected before the text is committed
     tipBox:HookScript("OnEditFocusGained", function(self) self.barId = ns.selectedBarId end)
     tipBox:HookScript("OnEditFocusLost", function(self)
@@ -720,7 +771,7 @@ function ns:CreateConfig()
     end)
     SetTooltip(tipBox, "Tooltip",
         "Shown when you hover over the bar's action button, with a list of what's in the popup below it.",
-        "Leave blank to show the first entry's tooltip.")
+        "Leave blank to show the tooltip of the entry with the gold frame.")
     frame.tooltipBox = tipBox
 
     -- layout section
@@ -788,7 +839,7 @@ function ns:CreateConfig()
 
     -- contents section
     frame.contentsHeader = CreateHeader(right, "Contents", -246)
-    local hint = CreateLabel(right, "Drag to reorder, right-click to remove, shift-click to make first.",
+    local hint = CreateLabel(right, "Drag to reorder, right-click to remove, ctrl-click for the icon.",
         "GameFontDisableSmall")
     hint:SetPoint("TOPLEFT", 0, -264)
     hint:SetPoint("RIGHT", right, "RIGHT")
@@ -812,7 +863,7 @@ function ns:CreateConfig()
     for i = 1, ns.MAX_ENTRIES do frame.slots[i] = CreateSlot(grid, i) end
 
     -- add by text
-    local addBox = CreateEditBox(right, 180)
+    local addBox = CreateEditBox(right, 160)
     addBox:SetPoint("TOPLEFT", 6, -428)
     AddPlaceholder(addBox, "Name, ID, or shift-click a link")
     frame.addBox = addBox
@@ -832,15 +883,21 @@ function ns:CreateConfig()
     SetTooltip(addBox, "Add by name or ID",
         "Press Enter to add whatever matches first (spell, item, macro, equipment set, then outfit),",
         "or use a button to say which kind it is.")
-    local addSpell = CreateButton(right, "Spell", 58)
+    local addSpell = CreateButton(right, "Spell", 52)
     addSpell:SetPoint("LEFT", addBox, "RIGHT", 8, 0)
     addSpell:SetScript("OnClick", Adder("spell"))
-    local addItem = CreateButton(right, "Item", 58)
+    local addItem = CreateButton(right, "Item", 52)
     addItem:SetPoint("LEFT", addSpell, "RIGHT", 4, 0)
     addItem:SetScript("OnClick", Adder("item"))
-    local addMacro = CreateButton(right, "Macro", 58)
+    local addMacro = CreateButton(right, "Macro", 52)
     addMacro:SetPoint("LEFT", addItem, "RIGHT", 4, 0)
     addMacro:SetScript("OnClick", Adder("macro"))
+    local addGear = CreateButton(right, "Outfits", 66)
+    addGear:SetPoint("LEFT", addMacro, "RIGHT", 4, 0)
+    addGear:SetScript("OnClick", function(self) OpenGearMenu(self) end)
+    addGear:SetMotionScriptsWhileDisabled(true)
+    SetTooltip(addGear, "Outfits and equipment sets",
+        "Lists this character's transmog outfits and equipment sets. Click one to add it to the bar, or click a ticked one to remove it.")
 
     -- feedback line
     frame.feedback = CreateLabel(right, "", "GameFontHighlightSmall")
@@ -881,7 +938,7 @@ function ns:CreateConfig()
         local bar = SelectedBar()
         if bar then StaticPopup_Show("FMD_DELETE_BAR", bar.name, nil, bar.id) end
     end)
-    frame.editButtons = { renameBtn, iconBtn, iconReset, addSpell, addItem, addMacro, pickup, preview, dup, delete, newBtn }
+    frame.editButtons = { renameBtn, iconBtn, iconReset, addSpell, addItem, addMacro, addGear, pickup, preview, dup, delete, newBtn }
 
     -- cursor highlight for the grid
     local cursorWatcher = CreateFrame("Frame", nil, frame)
@@ -965,8 +1022,15 @@ function ns:RefreshConfig()
     if not frame.spacingBox:HasFocus() then frame.spacingBox:SetText(tostring(bar.spacing)) end
     if not frame.linesBox:HasFocus() then frame.linesBox:SetText(tostring(bar.lines or 1)) end
     frame.linesLabel:SetText((bar.direction == "LEFT" or bar.direction == "RIGHT") and "Rows" or "Columns")
-    frame.iconState:SetText(bar.icon and "Its own icon." or "The first entry's icon and cooldown.")
-    frame.iconReset:SetEnabled(bar.icon ~= nil and not inCombat)
+    local buttonEntry, buttonIndex = self:ButtonEntry(bar)
+    if bar.icon then
+        frame.iconState:SetText("Its own icon.")
+    elseif bar.buttonEntry and buttonEntry then
+        frame.iconState:SetText("From " .. (self:EntryInfo(buttonEntry)) .. ".")
+    else
+        frame.iconState:SetText("The first entry's icon and cooldown.")
+    end
+    frame.iconReset:SetEnabled((bar.icon ~= nil or bar.buttonEntry ~= nil) and not inCombat)
     if not frame.tooltipBox:HasFocus() then frame.tooltipBox:SetText(bar.tooltip or "") end
 
     local n = #bar.entries
@@ -984,7 +1048,7 @@ function ns:RefreshConfig()
             s.num:SetText("")
         end
         s.plus:SetShown(i == n + 1)
-        if i == 1 and e then SetBorderColor(s, 1, 0.82, 0, 1) else SetBorderColor(s, 0, 0, 0, 0) end
+        if e and i == buttonIndex and not bar.icon then SetBorderColor(s, 1, 0.82, 0, 1) else SetBorderColor(s, 0, 0, 0, 0) end
     end
 
     local status, idx = self:BarStatus(bar)
