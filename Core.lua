@@ -170,6 +170,31 @@ end
 --   { type = "toy",     id = itemID }
 --   { type = "macro",   name = macroName }
 --   { type = "equipset", name = setName }
+--   { type = "outfit",  id = outfitID, name = outfitName }   (id 0: show your equipped gear, no transmog)
+
+local OutfitAPI = C_TransmogOutfitInfo
+local OUTFIT_CONSTS = (Constants and Constants.TransmogOutfitDataConsts) or {}
+ns.OUTFIT_EQUIP_SPELL = OUTFIT_CONSTS.EQUIP_TRANSMOG_OUTFIT_MANUAL_SPELL_ID or 1247613 -- its cooldown is the outfit swap cooldown
+ns.OUTFIT_CLEAR_SPELL = OUTFIT_CONSTS.CLEAR_TRANSMOG_OUTFIT_MANUAL_SPELL_ID or 1247917 -- "Show Equipped Gear"
+
+-- Transmog outfits: entries store the outfit's ID and name. If this character has no outfit with that ID,
+-- the name is tried, so a bar can also work on other characters with an outfit of the same name.
+-- Returns the outfit's info (outfitID, name, icon, isDisabled, playerFacingOutfitIndex, ...) or nil.
+local function OutfitInfo(e)
+    if not OutfitAPI or e.id == 0 then return end
+    local info = e.id and OutfitAPI.GetOutfitInfo and OutfitAPI.GetOutfitInfo(e.id)
+    if not info and e.name and OutfitAPI.GetOutfitInfoByName then info = OutfitAPI.GetOutfitInfoByName(e.name) end
+    if info and info.outfitID == e.id and info.name and info.name ~= e.name then e.name = info.name end -- renamed
+    return info
+end
+ns.OutfitInfo = OutfitInfo
+
+-- An outfit entry made from an outfit ID (0 = show equipped gear), or nil.
+local function OutfitEntry(outfitID)
+    if outfitID == 0 then return { type = "outfit", id = 0 } end
+    local info = type(outfitID) == "number" and OutfitAPI and OutfitAPI.GetOutfitInfo and OutfitAPI.GetOutfitInfo(outfitID)
+    if info then return { type = "outfit", id = info.outfitID or outfitID, name = info.name } end
+end
 
 -- Equipment sets belong to one character. Entries store the set's name (which is also what the secure
 -- "equipmentset" button action takes), so a bar works on every character that has a set with that name.
@@ -204,6 +229,13 @@ function ns:EntryInfo(e)
     elseif e.type == "equipset" then
         local _, icon = EquipmentSetInfo(e.name)
         return e.name, icon or self.QUESTION_ICON
+    elseif e.type == "outfit" then
+        if e.id == 0 then
+            return _G.TRANSMOG_SHOW_EQUIPPED_GEAR or GetSpellName(self.OUTFIT_CLEAR_SPELL) or "Show Equipped Gear",
+                GetSpellIcon(self.OUTFIT_CLEAR_SPELL) or self.QUESTION_ICON
+        end
+        local info = OutfitInfo(e)
+        return (info and info.name) or e.name or "Outfit", (info and info.icon) or self.QUESTION_ICON
     end
     return "?", self.QUESTION_ICON
 end
@@ -222,15 +254,33 @@ function ns:SetEntryTooltip(tt, e)
         tt:Show()
     elseif e.type == "equipset" then
         local setID = EquipmentSetInfo(e.name)
-        if setID and tt.SetEquipmentSet and pcall(tt.SetEquipmentSet, tt, setID) then return end
+        if setID and tt.SetEquipmentSet then
+            local ok, shown = pcall(tt.SetEquipmentSet, tt, setID)
+            if ok and shown ~= false then return end
+        end
         tt:SetText(e.name)
         tt:AddLine("Equipment set", 1, 1, 1)
         if not setID then tt:AddLine("This character has no equipment set with this name.", 1, 0.2, 0.2, true) end
+        tt:Show()
+    elseif e.type == "outfit" then
+        if e.id == 0 then
+            tt:SetSpellByID(self.OUTFIT_CLEAR_SPELL)
+            return
+        end
+        local info = OutfitInfo(e)
+        if info and tt.SetOutfit then
+            local ok, shown = pcall(tt.SetOutfit, tt, info.outfitID)
+            if ok and shown ~= false then return end
+        end
+        tt:SetText((info and info.name) or e.name or "Outfit")
+        tt:AddLine("Transmog outfit", 1, 1, 1)
+        if not info then tt:AddLine("This character has no outfit with this name.", 1, 0.2, 0.2, true) end
         tt:Show()
     end
 end
 
 local function SameEntry(a, b)
+    if a.type == "outfit" then return b.type == "outfit" and a.id == b.id end -- outfits can be renamed
     return a.type == b.type and a.id == b.id and a.name == b.name
 end
 
@@ -272,11 +322,16 @@ function ns:EntryFromCursor()
         -- dragged from the Equipment Manager on the character window: the set's name (or ID)
         local name = EquipmentSetName(a)
         if name then return { type = "equipset", name = name } end
+    elseif kind == "outfit" then
+        -- dragged from the outfit list at a transmogrifier, or from an action bar: the outfit's ID
+        -- (0 is "Show Equipped Gear")
+        local entry = OutfitEntry(a)
+        if entry then return entry end
     end
     return nil, kind and ("Can't add that (" .. tostring(kind) .. ").") or nil
 end
 
--- kind: "spell", "item", "macro" or "auto" (tries spell, then item, then macro, then equipment set)
+-- kind: "spell", "item", "macro" or "auto" (tries spell, then item, then macro, then equipment set, then outfit)
 function ns:EntryFromText(kind, text)
     text = strtrim(text or "")
     if text == "" then return nil, "Type a name, ID or link first." end
@@ -309,8 +364,10 @@ function ns:EntryFromText(kind, text)
     if kind == "auto" then
         local setName = EquipmentSetName(text)
         if setName then return { type = "equipset", name = setName } end
+        local outfit = OutfitAPI and OutfitAPI.GetOutfitInfoByName and OutfitAPI.GetOutfitInfoByName(text)
+        if outfit then return { type = "outfit", id = outfit.outfitID, name = outfit.name } end
     end
-    return nil, "Couldn't find a spell, item, macro or equipment set called " .. text
+    return nil, "Couldn't find a spell, item, macro, equipment set or outfit called " .. text
 end
 
 function ns:AddEntry(bar, entry, pos)
@@ -507,11 +564,11 @@ function ns:MacroBody(bar)
 end
 
 -- The macro's icon: the bar's own icon, or that of a first entry that #showtooltip can't show
--- (a macro or an equipment set). "?" lets #showtooltip pick the icon.
+-- (a macro, equipment set or outfit). "?" lets #showtooltip pick the icon.
 function ns:MacroIcon(bar)
     if bar.icon then return bar.icon end
     local first = bar.entries[1]
-    if first and (first.type == "macro" or first.type == "equipset") then
+    if first and (first.type == "macro" or first.type == "equipset" or first.type == "outfit") then
         local _, icon = self:EntryInfo(first)
         if icon and icon ~= self.QUESTION_ICON then return icon end
     end
@@ -790,7 +847,7 @@ function ns:RunFirstTimeSetup()
 
     self:OpenConfig()
     if self:GetBar(self.selectedBarId or 0) then
-        self:Notify("Here's an example bar. Drag spells, items, toys, mounts, macros or equipment sets into it, "
+        self:Notify("Here's an example bar. Drag spells, items, toys, mounts, macros, equipment sets or outfits into it, "
             .. "then drag its icon onto an action bar. Delete it any time.", "info")
     end
 end
@@ -807,7 +864,7 @@ events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
 for _, e in ipairs({
     "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR",
-    "UPDATE_MACROS", "EDIT_MODE_LAYOUTS_UPDATED", "EQUIPMENT_SETS_CHANGED",
+    "UPDATE_MACROS", "EDIT_MODE_LAYOUTS_UPDATED", "EQUIPMENT_SETS_CHANGED", "TRANSMOG_OUTFITS_CHANGED",
 }) do
     pcall(events.RegisterEvent, events, e) -- tolerate events that don't exist on this client
 end
@@ -835,6 +892,7 @@ events:SetScript("OnEvent", function(self, event, arg1)
     elseif event == "PLAYER_ENTERING_WORLD" then
         -- (not on UPDATE_MACROS: our own EditMacro calls fire that event)
         ns:SyncAllMacros()
+        ns:RebuildOutfitBars() -- outfit data may not have been loaded yet when the bars were built at login
         ns:RequestScan()
         if ns.firstRun then
             -- a moment after the loading screen, once macros and the UI are ready
@@ -842,6 +900,11 @@ events:SetScript("OnEvent", function(self, event, arg1)
         end
     elseif event == "EQUIPMENT_SETS_CHANGED" then
         -- a set was made, changed or deleted: a first entry's set icon (the macro's icon) may have changed
+        ns:SyncAllMacros()
+        ns:RefreshConfig()
+    elseif event == "TRANSMOG_OUTFITS_CHANGED" then
+        -- an outfit was made, changed, moved or deleted: its number in the outfit list may have changed
+        ns:RebuildOutfitBars()
         ns:SyncAllMacros()
         ns:RefreshConfig()
     elseif event == "PLAYER_REGEN_ENABLED" then

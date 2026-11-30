@@ -27,7 +27,7 @@ local GRID = {
     LEFT  = { point = "TOPRIGHT",   out = { -1, 0 }, across = { 0, -1 } },
 }
 
-local ACTION_ATTRIBUTES = { "type", "spell", "item", "toy", "macro", "macrotext", "equipmentset" }
+local ACTION_ATTRIBUTES = { "type", "spell", "item", "toy", "macro", "macrotext", "equipmentset", "outfit-index", "action" }
 
 -- Runs in the restricted environment when the macro does /click FMDToggleN.
 local TOGGLE_SNIPPET = [[
@@ -86,6 +86,10 @@ local function UpdateCooldown(b, e)
     elseif e.type == "item" or e.type == "toy" then
         local f = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
         if f then start, duration = f(e.id) end
+    elseif e.type == "outfit" and C_Spell and C_Spell.GetSpellCooldown then
+        -- switching outfits has one shared cooldown, kept on Blizzard's outfit-swap spell
+        local info = C_Spell.GetSpellCooldown(e.id == 0 and ns.OUTFIT_CLEAR_SPELL or ns.OUTFIT_EQUIP_SPELL)
+        if info then start, duration = info.startTime, info.duration end
     end
     if start and duration then
         b.cooldown:SetCooldown(start, duration)
@@ -103,18 +107,34 @@ local function UpdateCount(b, e)
     elseif e.type == "equipset" then
         b.count:SetText("")
         b.icon:SetDesaturated(ns.EquipmentSetInfo(e.name) == nil) -- not a set this character has
+    elseif e.type == "outfit" then
+        b.count:SetText("")
+        local unavailable = false
+        if e.id ~= 0 then
+            local info = ns.OutfitInfo(e)
+            unavailable = info == nil or info.isDisabled == true
+        end
+        b.icon:SetDesaturated(unavailable)
     else
         b.count:SetText("")
         b.icon:SetDesaturated(false)
     end
 end
 
--- Highlight the equipment set you're wearing, like action buttons do.
+-- Highlight the equipment set or transmog outfit you're wearing, like action buttons do.
 local function UpdateChecked(b, e)
     local active = false
     if e.type == "equipset" then
         local _, _, isEquipped = ns.EquipmentSetInfo(e.name)
         active = isEquipped and true or false
+    elseif e.type == "outfit" and C_TransmogOutfitInfo then
+        if e.id == 0 then
+            local f = C_TransmogOutfitInfo.IsEquippedGearOutfitDisplayed
+            active = f and f() and true or false
+        else
+            local info = ns.OutfitInfo(e)
+            active = info ~= nil and C_TransmogOutfitInfo.GetActiveOutfitID() == info.outfitID
+        end
     end
     b.checked:SetShown(active)
 end
@@ -157,6 +177,7 @@ local updater = CreateFrame("Frame")
 for _, e in ipairs({
     "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE", "BAG_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED", "UNIT_POWER_FREQUENT",
     "EQUIPMENT_SETS_CHANGED", "EQUIPMENT_SWAP_FINISHED", "PLAYER_EQUIPMENT_CHANGED",
+    "TRANSMOG_DISPLAYED_OUTFIT_CHANGED", "TRANSMOG_OUTFITS_CHANGED",
 }) do
     pcall(updater.RegisterEvent, updater, e)
 end
@@ -270,6 +291,7 @@ function ns:GetFrames(bar)
 
     fr = { id = id, popup = popup, toggle = toggle, buttons = {} }
     popup:HookScript("OnShow", function()
+        ns:RefreshOutfitButtons(fr)
         ns:UpdatePopupButtons(fr)
         ns:RefreshConfig()
     end)
@@ -298,9 +320,46 @@ local function ConfigureButton(b, e, bar)
         -- Blizzard's secure "equipmentset" action looks the set up by name and equips it
         b:SetAttribute("type", "equipmentset")
         b:SetAttribute("equipmentset", e.name)
+    elseif e.type == "outfit" then
+        -- Blizzard's secure "outfit" action switches to the outfit with this number in your outfit list.
+        -- Its default action, "toggle", takes the outfit off if you're already wearing it, as clicking it
+        -- in Blizzard's outfit list does. "clear" shows your equipped gear.
+        b:SetAttribute("type", "outfit")
+        if e.id == 0 then
+            b:SetAttribute("action", "clear")
+        else
+            local info = ns.OutfitInfo(e)
+            b:SetAttribute("outfit-index", info and info.playerFacingOutfitIndex or nil)
+        end
     end
     b:SetAttribute("fmd-close", bar.closeOnUse and true or nil)
     b.entry = e
+end
+
+-- Out of combat, point outfit buttons at the outfit's current number in the outfit list.
+-- The number changes when outfits are added, moved or deleted.
+function ns:RefreshOutfitButtons(fr)
+    if InCombatLockdown() then return end
+    for _, b in ipairs(fr.buttons) do
+        local e = b.entry
+        if e and e.type == "outfit" and e.id ~= 0 then
+            local info = self.OutfitInfo(e)
+            local index = info and info.playerFacingOutfitIndex or nil
+            if b:GetAttribute("outfit-index") ~= index then b:SetAttribute("outfit-index", index) end
+        end
+    end
+end
+
+-- Rebuild the bars that hold outfits (see RefreshOutfitButtons). Waits for the end of combat if needed.
+function ns:RebuildOutfitBars()
+    for _, bar in ipairs(self.db.bars) do
+        for _, e in ipairs(bar.entries) do
+            if e.type == "outfit" then
+                self:BuildBar(bar)
+                break
+            end
+        end
+    end
 end
 
 -- Position the popup's buttons for a given button size (in the popup's own scale).

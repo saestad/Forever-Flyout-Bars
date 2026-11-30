@@ -4,6 +4,9 @@
 
 Being tested as Beta files on CurseForge. Each beta adds to the one before.
 
+2.2.0-beta3:
+- Transmog outfits in popups: drag an outfit in from the outfit list at a transmogrifier or from your action bar (or type its name). Clicking it switches to that outfit; clicking the one you're wearing takes it off, as in Blizzard's outfit list. **Show Equipped Gear** can be added too. The outfit you're wearing is highlighted, and the button shows the outfit swap cooldown.
+
 2.2.0-beta2:
 - Equipment sets in popups: drag a set in from the Equipment Manager on the character window (or type its name). Clicking it equips the set, and the set you're wearing is highlighted. Sets belong to one character, so the bar remembers the set by name: the same bar works on every character with a set of that name, and is greyed out on the others.
 
