@@ -4,6 +4,9 @@
 
 Being tested as Alpha files on CurseForge. Each one adds to the one before.
 
+2.3.0-alpha6:
+- A bar with its own icon and no tooltip text shows the bar's name as its tooltip, instead of the first entry's tooltip. A bar without a name shows an empty tooltip. This goes for its action button and for its button inside another bar.
+
 2.3.0-alpha5:
 - Bars inside bars: hovering an inner bar's button shows the same tooltip as that bar's own action button, instead of its name and a list of what's in it. That's your tooltip text if the bar has one, otherwise the tooltip of its gold-framed entry.
 

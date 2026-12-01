@@ -308,7 +308,7 @@ function ns:SetEntryTooltip(tt, e)
         -- the same tooltip as that bar's own action button: its tooltip text if it has one, otherwise
         -- the tooltip of its gold-framed entry
         local child = self:GetBar(e.id)
-        if child and tooltipDepth < 5 and (child.tooltip or self:ButtonEntry(child)) then
+        if child and tooltipDepth < 5 and (child.tooltip or child.icon or self:ButtonEntry(child)) then
             tooltipDepth = tooltipDepth + 1
             local ok = pcall(self.FillBarTooltip, self, tt, child)
             tooltipDepth = tooltipDepth - 1
@@ -1033,10 +1033,14 @@ hooksecurefunc("EditMacro", function(...) ns:OnMacroEdited(...) end)
 ---------------------------------------------------------------------------
 
 -- A bar with its own tooltip text shows only that text.
--- A bar with its own icon but no tooltip text shows the button entry's tooltip (the macro has no #showtooltip).
+-- A bar with its own icon but no tooltip text shows the bar's name (a bar without a name: an empty tooltip).
+-- Otherwise the button entry's tooltip (also for a spell whose name finds another spell, see MacroIcon).
 function ns:FillBarTooltip(tt, bar)
     if bar.tooltip then
         tt:SetText(bar.tooltip, 1, 1, 1, 1, true)
+        tt:Show()
+    elseif bar.icon then
+        tt:SetText(IsBlankName(bar.name) and " " or bar.name, 1, 1, 1)
         tt:Show()
     elseif self:ButtonEntry(bar) then
         self:SetEntryTooltip(tt, (self:ButtonEntry(bar)))

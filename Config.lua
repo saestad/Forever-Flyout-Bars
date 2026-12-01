@@ -994,7 +994,7 @@ function ns:CreateConfig()
     local tipBox = CreateEditBox(right, 344)
     tipBox:SetPoint("TOPLEFT", 66, -110)
     tipBox:SetMaxLetters(80)
-    AddPlaceholder(tipBox, "Blank: the gold-framed entry's tooltip")
+    AddPlaceholder(tipBox, "Blank: the entry's tooltip, or the name with its own icon")
     -- remember which bar is being edited, in case another bar is selected before the text is committed
     tipBox:HookScript("OnEditFocusGained", function(self) self.barId = ns.selectedBarId end)
     tipBox:HookScript("OnEditFocusLost", function(self)
@@ -1011,7 +1011,7 @@ function ns:CreateConfig()
     end)
     SetTooltip(tipBox, "Tooltip",
         "Shown when you hover over the bar's action button, instead of the entry's own tooltip.",
-        "Leave blank to show the tooltip of the entry with the gold frame.")
+        "Leave blank to show the tooltip of the entry with the gold frame, or the bar's name when it has its own icon.")
     frame.tooltipBox = tipBox
 
     -- layout section
