@@ -1,32 +1,21 @@
 # Changelog
 
-## 2.3.0 (in testing)
+## 2.3.0
 
-Being tested as Alpha files on CurseForge. Each one adds to the one before.
-
-2.3.0-alpha6:
-- A bar with its own icon and no tooltip text shows the bar's name as its tooltip, instead of the first entry's tooltip. A bar without a name shows an empty tooltip. This goes for its action button and for its button inside another bar.
-
-2.3.0-alpha5:
-- Bars inside bars: hovering an inner bar's button shows the same tooltip as that bar's own action button, instead of its name and a list of what's in it. That's your tooltip text if the bar has one, otherwise the tooltip of its gold-framed entry.
-
-2.3.0-alpha4:
-- Fixed: a spell that shares its name with another spell could give the button the other spell's icon and tooltip, for example Skinning showing the Jewelcrafting icon. The macro names the spell, and the game looked the name up and found the other one. Such a spell now gives the button its own icon and tooltip. Its cooldown doesn't show on the button.
-- Icon search: each spell icon is labelled with the name most of its spells use, so the Jewelcrafting icon no longer shows as "Skinning".
-
-2.3.0-alpha3:
-- Fixed: a Lua error ("attempt to index local 'b'") when a bar was listed before a bar inside it. The error also stopped the bars after it from being built. A problem with one bar no longer stops the others.
-- An inner bar now draws over the bar it opens from, for example when it opens down from a bar that opens up.
-- A button with your own tooltip text shows only that text, not the list of what's in the popup.
-
-2.3.0-alpha2:
+New:
+- **Bars inside bars**: drag a bar from the bar list into another bar's grid, or type its name. Clicking it in the popup opens that bar next to the button, in that bar's own direction, on top of the outer bar, which stays open. Works in combat. Clicking it again, closing the outer bar, clicking the game world or pressing Escape closes it. A bar can't hold itself or a bar that holds it. A bar that's only inside other bars shows as "inside another bar" in the bar list, and doesn't need its own action button.
 - **Masque support**: with Masque installed, the popup buttons can be skinned in Masque (/msq). Each bar has its own group under "Flyout Bars", so bars can have different skins. Without Masque, nothing changes. Turning skinning off for a bar in Masque puts the addon's own look back.
+- **Bars without a name**: leave the name empty (or type only spaces) when creating or renaming a bar, and its action button shows no name. The editor lists it as "(no name)". Up to 16 bars can be without a name.
 
-2.3.0-alpha1:
-- **Bars inside bars**: drag a bar from the bar list into another bar's grid, or type its name. Clicking it in the popup opens that bar next to the button, in that bar's own direction, while the outer bar stays open. Works in combat. Clicking it again, closing the outer bar, clicking the game world or pressing Escape closes it. A bar can't hold itself or a bar that holds it.
-- A bar that's only inside other bars shows as "inside another bar" in the bar list, instead of asking to be put on an action bar.
-- Bars can be without a name: leave the name empty (or type only spaces) when creating or renaming a bar, and its action button shows no name. The editor lists it as "(no name)". Up to 16 bars can be without a name.
-- Fixed: a **Character only** bar showed up on all your characters. It now belongs to the character it was made on, and only shows up and works there. Older character-only bars are claimed by the character that has the bar's macro.
+Changed:
+- A button with your own tooltip text shows only that text, not the list of what's in the popup.
+- A bar with its own icon and no tooltip text shows the bar's name as its tooltip (nothing, for a bar without a name), instead of the first entry's tooltip.
+- An inner bar's button shows the same tooltip as that bar's own action button.
+
+Fixed:
+- A **Character only** bar showed up on all your characters. It now belongs to the character it was made on, and only shows up and works there. Older character-only bars are claimed by the character that has the bar's macro.
+- A spell that shares its name with another spell could give the button the other spell's icon and tooltip, for example Skinning showing the Jewelcrafting icon. Such a spell now gives the button its own icon and tooltip; its cooldown doesn't show on the button.
+- Icon search: each spell icon is labelled with the name most of its spells use, so the Jewelcrafting icon no longer shows as "Skinning".
 
 ## 2.2.0
 
