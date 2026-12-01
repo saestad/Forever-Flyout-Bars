@@ -4,6 +4,10 @@
 
 Being tested as Alpha files on CurseForge. Each one adds to the one before.
 
+2.3.0-alpha4:
+- Fixed: a spell that shares its name with another spell could give the button the other spell's icon and tooltip, for example Skinning showing the Jewelcrafting icon. The macro names the spell, and the game looked the name up and found the other one. Such a spell now gives the button its own icon and tooltip. Its cooldown doesn't show on the button.
+- Icon search: each spell icon is labelled with the name most of its spells use, so the Jewelcrafting icon no longer shows as "Skinning".
+
 2.3.0-alpha3:
 - Fixed: a Lua error ("attempt to index local 'b'") when a bar was listed before a bar inside it. The error also stopped the bars after it from being built. A problem with one bar no longer stops the others.
 - An inner bar now draws over the bar it opens from, for example when it opens down from a bar that opens up.

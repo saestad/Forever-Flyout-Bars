@@ -152,7 +152,10 @@ local MAX_SPELL_ID = 1600000 -- above the highest spell ID in use
 local SCAN_BUDGET_MS = 8     -- per frame
 local MAX_NAMES = 6          -- names searched per icon (many spells share one icon)
 
-local spells = { icon = {}, name = {}, search = {}, count = {}, byIcon = {}, nextID = 1, done = false }
+local MAX_TALLY = 12         -- names counted per icon, to pick the one most of its spells use
+
+local spells = { icon = {}, name = {}, search = {}, count = {}, byIcon = {}, nextID = 1, done = false,
+    tally = {}, tallyKeys = {} }
 local scanner
 
 -- Internal spells the game never shows (test, placeholder and "do not translate" spells).
@@ -202,9 +205,19 @@ local function ScanStep()
                     i = #spells.icon + 1
                     spells.byIcon[icon] = i
                     spells.icon[i], spells.name[i], spells.search[i], spells.count[i] = icon, name, lower, 1
-                elseif spells.count[i] < MAX_NAMES and not spells.search[i]:find(lower, 1, true) then
-                    spells.search[i] = spells.search[i] .. "\n" .. lower
-                    spells.count[i] = spells.count[i] + 1
+                    spells.tally[i], spells.tallyKeys[i] = { [name] = 1 }, 1
+                else
+                    local tally = spells.tally[i]
+                    if tally[name] then
+                        tally[name] = tally[name] + 1
+                    elseif spells.tallyKeys[i] < MAX_TALLY then
+                        tally[name] = 1
+                        spells.tallyKeys[i] = spells.tallyKeys[i] + 1
+                    end
+                    if spells.count[i] < MAX_NAMES and not spells.search[i]:find(lower, 1, true) then
+                        spells.search[i] = spells.search[i] .. "\n" .. lower
+                        spells.count[i] = spells.count[i] + 1
+                    end
                 end
             end
         end
@@ -227,7 +240,17 @@ local function OnScanUpdate(self)
         if scanErrors > 50 or spells.nextID > MAX_SPELL_ID then spells.done = true end
     end
     if spells.done then
-        spells.byIcon, spells.count, spells.shipped = nil, nil, nil
+        -- label each icon with the name most of its spells use, not the first one read: odd spells can
+        -- share a name with another profession or class (a "Skinning" with the Jewelcrafting icon)
+        for i, tally in pairs(spells.tally or {}) do
+            local best = spells.name[i]
+            local bestCount = tally[best] or 0
+            for name, count in pairs(tally) do
+                if count > bestCount then best, bestCount = name, count end
+            end
+            spells.name[i] = best
+        end
+        spells.byIcon, spells.count, spells.shipped, spells.tally, spells.tallyKeys = nil, nil, nil, nil, nil
         self:SetScript("OnUpdate", nil)
     end
     if ns.OnSpellScanProgress then ns.OnSpellScanProgress() end

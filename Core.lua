@@ -824,7 +824,8 @@ end
 -- icon shows (#showtooltip would replace it).
 function ns:MacroBody(bar)
     local e, tip = self:ButtonEntry(bar), nil
-    if e and not bar.icon then
+    -- (a spell whose name finds another spell gets its own icon instead, see AmbiguousSpellIcon)
+    if e and not bar.icon and not self:AmbiguousSpellIcon(e) then
         if e.type == "spell" then
             tip = GetSpellName(e.id)
         elseif e.type == "item" or e.type == "toy" then
@@ -836,8 +837,20 @@ function ns:MacroBody(bar)
     return body
 end
 
+-- #showtooltip names the spell, and the game looks the name up. Some names belong to more than one spell
+-- (there's more than one "Skinning"), and the lookup can find another one, with another icon and tooltip.
+-- Returns the spell's own icon when its name finds a spell with a different icon, otherwise nil.
+function ns:AmbiguousSpellIcon(e)
+    if not e or e.type ~= "spell" then return end
+    local own, name = GetSpellIcon(e.id), GetSpellName(e.id)
+    if not own or not name then return end
+    local found = GetSpellIcon(name)
+    if found and found ~= own then return own end
+end
+
 -- The macro's icon: the bar's own icon, or that of a button entry that #showtooltip can't show
--- (a macro, equipment set, outfit or bar). "?" lets #showtooltip pick the icon.
+-- (a macro, equipment set, outfit or bar, or a spell whose name finds another spell). "?" lets
+-- #showtooltip pick the icon, which also follows a spell whose icon changes.
 function ns:MacroIcon(bar)
     if bar.icon then return bar.icon end
     local e = self:ButtonEntry(bar)
@@ -845,6 +858,8 @@ function ns:MacroIcon(bar)
         local _, icon = self:EntryInfo(e)
         if icon and icon ~= self.QUESTION_ICON then return icon end
     end
+    local own = self:AmbiguousSpellIcon(e)
+    if own then return own end
     return self.QUESTION_ICON
 end
 
@@ -1030,7 +1045,10 @@ end
 local function OnSetActionTooltip(tt, slot)
     if not ns.db or type(slot) ~= "number" or GetActionInfo(slot) ~= "macro" then return end
     local bar = ns:GetBarByName(GetActionText(slot))
-    if bar and (bar.tooltip or bar.icon) then ns:FillBarTooltip(tt, bar) end
+    -- also when #showtooltip's spell name finds another spell: show the right spell's tooltip
+    if bar and (bar.tooltip or bar.icon or ns:AmbiguousSpellIcon(ns:ButtonEntry(bar))) then
+        ns:FillBarTooltip(tt, bar)
+    end
 end
 
 if GameTooltip and GameTooltip.SetAction then
