@@ -301,17 +301,20 @@ function ns:EntryInfo(e)
     return "?", self.QUESTION_ICON
 end
 
+local tooltipDepth = 0 -- bars in bars: an inner bar's tooltip can come from a bar inside it
+
 function ns:SetEntryTooltip(tt, e)
     if e.type == "bar" then
+        -- the same tooltip as that bar's own action button: its tooltip text if it has one, otherwise
+        -- the tooltip of its gold-framed entry
         local child = self:GetBar(e.id)
-        tt:SetText(child and self:BarLabel(child) or "Deleted bar")
-        if child then
-            tt:AddLine("Flyout bar: click to open it here.", 1, 1, 1, true)
-            for _, ce in ipairs(child.entries) do
-                local name, icon = self:EntryInfo(ce)
-                tt:AddLine(("|T%s:16:16:0:0:64:64:5:59:5:59|t %s"):format(icon, name), 1, 1, 1)
-            end
+        if child and tooltipDepth < 5 and (child.tooltip or self:ButtonEntry(child)) then
+            tooltipDepth = tooltipDepth + 1
+            local ok = pcall(self.FillBarTooltip, self, tt, child)
+            tooltipDepth = tooltipDepth - 1
+            if ok then return end
         end
+        tt:SetText(child and self:BarLabel(child) or "Deleted bar") -- an empty bar
         tt:Show()
     elseif e.type == "spell" then
         tt:SetSpellByID(e.id)

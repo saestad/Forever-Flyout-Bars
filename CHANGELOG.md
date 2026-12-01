@@ -4,6 +4,9 @@
 
 Being tested as Alpha files on CurseForge. Each one adds to the one before.
 
+2.3.0-alpha5:
+- Bars inside bars: hovering an inner bar's button shows the same tooltip as that bar's own action button, instead of its name and a list of what's in it. That's your tooltip text if the bar has one, otherwise the tooltip of its gold-framed entry.
+
 2.3.0-alpha4:
 - Fixed: a spell that shares its name with another spell could give the button the other spell's icon and tooltip, for example Skinning showing the Jewelcrafting icon. The macro names the spell, and the game looked the name up and found the other one. Such a spell now gives the button its own icon and tooltip. Its cooldown doesn't show on the button.
 - Icon search: each spell icon is labelled with the name most of its spells use, so the Jewelcrafting icon no longer shows as "Skinning".
