@@ -4,6 +4,11 @@
 
 Being tested as Alpha files on CurseForge. Each one adds to the one before.
 
+2.3.0-alpha3:
+- Fixed: a Lua error ("attempt to index local 'b'") when a bar was listed before a bar inside it. The error also stopped the bars after it from being built. A problem with one bar no longer stops the others.
+- An inner bar now draws over the bar it opens from, for example when it opens down from a bar that opens up.
+- A button with your own tooltip text shows only that text, not the list of what's in the popup.
+
 2.3.0-alpha2:
 - **Masque support**: with Masque installed, the popup buttons can be skinned in Masque (/msq). Each bar has its own group under "Flyout Bars", so bars can have different skins. Without Masque, nothing changes. Turning skinning off for a bar in Masque puts the addon's own look back.
 

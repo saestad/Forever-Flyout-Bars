@@ -1014,15 +1014,11 @@ hooksecurefunc("EditMacro", function(...) ns:OnMacroEdited(...) end)
 -- Action button tooltip
 ---------------------------------------------------------------------------
 
--- A bar with its own tooltip text shows that, followed by a list of what's in the popup.
+-- A bar with its own tooltip text shows only that text.
 -- A bar with its own icon but no tooltip text shows the button entry's tooltip (the macro has no #showtooltip).
 function ns:FillBarTooltip(tt, bar)
     if bar.tooltip then
         tt:SetText(bar.tooltip, 1, 1, 1, 1, true)
-        for _, e in ipairs(bar.entries) do
-            local name, icon = self:EntryInfo(e)
-            tt:AddLine(("|T%s:16:16:0:0:64:64:5:59:5:59|t %s"):format(icon, name), 1, 1, 1)
-        end
         tt:Show()
     elseif self:ButtonEntry(bar) then
         self:SetEntryTooltip(tt, (self:ButtonEntry(bar)))

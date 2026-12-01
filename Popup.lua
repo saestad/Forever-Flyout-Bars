@@ -9,6 +9,9 @@ ns.frames = {} -- [bar.id] = { toggle, popup, buttons, anchor }
 local GAP = 2 -- space between the action button and the popup
 local PAD = 3 -- padding inside the popup
 local DEFAULT_SIZE = 40 -- button size when the macro isn't on an action bar
+-- Frame level of a popup, raised per level of bars in bars so an inner bar draws over the bar it opens from
+-- (a popup's buttons, cooldowns and glows sit a few levels above the popup itself)
+local LEVEL_BASE, LEVEL_STEP = 10, 20
 
 -- popup point, anchor point, x, y
 local ANCHORS = {
@@ -482,12 +485,14 @@ local function LayoutBar(bar, fr, size)
 
     for i = 1, n do
         local b = fr.buttons[i]
-        local o, a = math.floor((i - 1) / across), (i - 1) % across
-        local x = g.out[1] * (PAD + o * stride) + g.across[1] * (PAD + a * stride)
-        local y = g.out[2] * (PAD + o * stride) + g.across[2] * (PAD + a * stride)
-        b:SetSize(size, size)
-        b:ClearAllPoints()
-        b:SetPoint(g.point, popup, g.point, x, y)
+        if b then -- (a bar not built yet has no buttons; it's laid out again when it's built)
+            local o, a = math.floor((i - 1) / across), (i - 1) % across
+            local x = g.out[1] * (PAD + o * stride) + g.across[1] * (PAD + a * stride)
+            local y = g.out[2] * (PAD + o * stride) + g.across[2] * (PAD + a * stride)
+            b:SetSize(size, size)
+            b:ClearAllPoints()
+            b:SetPoint(g.point, popup, g.point, x, y)
+        end
     end
 
     local long = outward * size + (outward - 1) * spacing + 2 * PAD
@@ -532,7 +537,11 @@ end
 
 function ns:BuildAll()
     if InCombatLockdown() then self.pendingRefresh = true return end
-    for _, bar in ipairs(self:Bars()) do self:BuildBar(bar) end
+    for _, bar in ipairs(self:Bars()) do
+        -- one bar with a problem mustn't keep the bars after it from being built
+        local ok, err = pcall(self.BuildBar, self, bar)
+        if not ok then geterrorhandler()(err) end
+    end
 end
 
 -- Frames can't be destroyed; a deleted bar's frames are emptied and left hidden.
@@ -575,7 +584,7 @@ ns.SizeBarTo = SizeTo
 
 function ns:LinkNested()
     if InCombatLockdown() then self.pendingRefresh = true return end
-    local parents = {}
+    local parents, parentIds = {}, {}
     for _, bar in ipairs(self:Bars()) do
         local fr = self.frames[bar.id]
         if fr then
@@ -596,12 +605,26 @@ function ns:LinkNested()
                     b:SetAttribute("fmd-nested", true)
                     parents[child.id] = parents[child.id] or {}
                     tinsert(parents[child.id], fr.popup)
-                    -- only inside bars: size it like the button it opens from
-                    if not cfr.anchor then ns.SizeBarTo(child, cfr, b) end
+                    parentIds[child.id] = parentIds[child.id] or {}
+                    tinsert(parentIds[child.id], bar.id)
+                    -- only inside bars: size it like the button it opens from. If it comes after this bar
+                    -- in the list it isn't built yet; its own BuildBar links and sizes it again.
+                    if not cfr.anchor and #cfr.buttons >= #child.entries then ns.SizeBarTo(child, cfr, b) end
                 end
             end
             fr.popup:SetAttribute("fmd-nchildren", n)
         end
+    end
+    -- how deep each bar sits inside other bars (0 = not inside one): deeper bars draw on top
+    local depths = {}
+    local function Depth(id, guard)
+        if depths[id] then return depths[id] end
+        local d = 0
+        if guard < 10 then
+            for _, parentId in ipairs(parentIds[id] or {}) do d = math.max(d, Depth(parentId, guard + 1) + 1) end
+        end
+        depths[id] = d
+        return d
     end
     for _, bar in ipairs(self:Bars()) do
         local fr = self.frames[bar.id]
@@ -609,6 +632,7 @@ function ns:LinkNested()
             local list = parents[bar.id] or {}
             for i, popup in ipairs(list) do SecureHandlerSetFrameRef(fr.popup, "fmd-parent" .. i, popup) end
             fr.popup:SetAttribute("fmd-nparents", #list)
+            fr.popup:SetFrameLevel(LEVEL_BASE + LEVEL_STEP * Depth(bar.id, 0))
         end
     end
 end

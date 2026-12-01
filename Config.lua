@@ -1010,7 +1010,7 @@ function ns:CreateConfig()
         self:ClearFocus()
     end)
     SetTooltip(tipBox, "Tooltip",
-        "Shown when you hover over the bar's action button, with a list of what's in the popup below it.",
+        "Shown when you hover over the bar's action button, instead of the entry's own tooltip.",
         "Leave blank to show the tooltip of the entry with the gold frame.")
     frame.tooltipBox = tipBox
 
