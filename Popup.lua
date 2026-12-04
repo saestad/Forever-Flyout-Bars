@@ -600,9 +600,10 @@ function ns:BuildBar(bar)
 end
 
 ---------------------------------------------------------------------------
--- Keys: a bar's own key (bar.key) uses its button entry, the gold-framed one, whether its popup is
--- open or not. Override bindings: they don't change the player's key bindings, and they win over them
--- while the addon is loaded. Set out of combat, whenever a bar is built or its button entry changes.
+-- Keys: the key of a bar's action button uses its button entry, the gold-framed one (without number keys),
+-- or opens the popup and then uses it (with number keys). Override bindings: they don't change the player's
+-- key bindings, and they win over them while the addon is loaded. Set out of combat, whenever a bar is
+-- built, its button entry changes, the anchors are scanned or the key bindings change.
 ---------------------------------------------------------------------------
 
 local keyOwner = CreateFrame("Frame")
@@ -683,7 +684,6 @@ function ns:ApplyKeys()
             -- action button bound to 3, the buttons get 1, 2, 4, 5, ... so every button keeps a key
             local taken = {}
             for _, key in ipairs(keys) do taken[key] = true end
-            if bar.key then taken[bar.key] = true end
             local numKeys, k = 0, 1
             if bar.numberKeys then
                 for i = 1, #bar.entries do
@@ -698,14 +698,6 @@ function ns:ApplyKeys()
             end
             popup:SetAttribute("fmd-numkeys", numKeys)
             for i = numKeys + 1, #fr.buttons do fr.buttons[i].hotkey:SetText("") end
-
-            -- the bar's own key; with an empty bar, or an inner bar as its button entry, it opens the popup
-            if bar.key and not used[bar.key] then
-                used[bar.key] = true
-                local target = first or fr.toggle:GetName()
-                binds[#binds + 1] = { bar.key, target }
-                sig[#sig + 1] = bar.key .. "=" .. target
-            end
 
             -- Without number keys, the keys of the bar's action button use the gold-framed entry right away;
             -- clicking the action button still opens the popup. With number keys, the keys open the popup,

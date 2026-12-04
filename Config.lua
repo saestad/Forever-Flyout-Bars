@@ -650,7 +650,7 @@ local function CreateIconSearch()
         CloseIconSearch()
         if bar then ns:ChooseBarIcon(bar) end
     end)
-    SetTooltip(browse, "All icons", "Opens Blizzard's icon picker for the bar's macro. It has every icon, but no search.")
+    SetTooltip(browse, "All icons", "Blizzard's icon picker: every icon, no search.")
 
     search.buttons = {}
     for i = 1, SEARCH_COLS * SEARCH_ROWS do
@@ -854,18 +854,14 @@ function ns:CreateConfig()
     end
     newBtn:SetScript("OnClick", DoCreate)
     newBox:SetScript("OnEnterPressed", DoCreate)
-    SetTooltip(newBox, "New bar",
-        "Type a name and press Enter (or click Create). The name is also the name of the bar's macro.",
-        "Leave it empty for a bar whose action button shows no name.")
-    SetTooltip(newBtn, "Create",
-        "Creates a new bar with this name, and its macro. Then drag things into its grid, and put the macro on an action bar.")
+    SetTooltip(newBox, "New bar", "Type a name and press Enter. Empty: no name on the button.")
+    SetTooltip(newBtn, "Create", "Creates the bar and its macro.")
 
     frame.minimapCheck = CreateCheck(frame, "Minimap button", function(on) ns:SetMinimapShown(on) end)
     frame.minimapCheck:SetPoint("BOTTOMLEFT", 12, 8)
     frame.minimapCheck.label:SetFontObject("GameFontHighlightSmall")
     frame.minimapCheck:SetHitRectInsets(0, -(frame.minimapCheck.label:GetStringWidth() + 4), 0, 0)
-    SetTooltip(frame.minimapCheck, "Minimap button",
-        "Show the Flyout Bars button on the minimap. It opens this window. The AddOns menu next to the minimap has it too.")
+    SetTooltip(frame.minimapCheck, "Minimap button", "Show a minimap button that opens this window.")
 
     local divider = frame:CreateTexture(nil, "ARTWORK")
     divider:SetColorTexture(1, 1, 1, 0.1)
@@ -896,7 +892,7 @@ function ns:CreateConfig()
     local startBtn = CreateButton(empty, "Create your first bar", 170)
     startBtn:SetPoint("TOP", steps, "BOTTOM", 0, -20)
     startBtn:SetScript("OnClick", function() newBox:SetFocus() end)
-    SetTooltip(startBtn, "Create your first bar", "Takes you to the New bar box at the bottom left: type a name there and press Enter.")
+    SetTooltip(startBtn, "Create your first bar", "Type a name in the New bar box, bottom left.")
 
     -- header: draggable macro icon + name + status
     local macroBtn = CreateFrame("Button", nil, right)
@@ -923,8 +919,7 @@ function ns:CreateConfig()
     macroBtn:SetScript("OnClick", function()
         if GetCursorInfo() then ns:IconDrop() else Pickup() end
     end)
-    SetTooltip(macroBtn, "Macro", "Drag (or click) to pick up this bar's macro, then drop it on an action bar.",
-        "Drop a spell, item or anything else here to use its icon, or drag an entry here from the grid.")
+    SetTooltip(macroBtn, "Macro", "Drag or click: pick up the macro for your action bar.", "Drop something here to use its icon.")
     frame.macroBtn = macroBtn
 
     local nameBox = CreateEditBox(right, 150)
@@ -932,9 +927,7 @@ function ns:CreateConfig()
     nameBox:SetMaxLetters(ns.MAX_NAME)
     nameBox:SetFontObject("GameFontHighlightLarge")
     frame.nameBox = nameBox
-    SetTooltip(nameBox, "Name",
-        "The bar's name, which is also its macro's name and shows on its action button. Edit it and press Enter (or click Rename).",
-        "Leave it empty for a bar whose action button shows no name.")
+    SetTooltip(nameBox, "Name", "Also the macro's name. Edit and press Enter. Empty: no name on the button.")
     local renameBtn = CreateButton(right, "Rename", 70)
     renameBtn:SetPoint("LEFT", nameBox, "RIGHT", 6, 0)
     local function DoRename()
@@ -950,7 +943,7 @@ function ns:CreateConfig()
         self:ClearFocus()
     end)
     renameBtn:SetMotionScriptsWhileDisabled(true)
-    SetTooltip(renameBtn, "Rename", "Renames the bar and its macro. The macro stays on the same action bar slots.")
+    SetTooltip(renameBtn, "Rename", "Renames the bar and its macro.")
 
     frame.status = CreateLabel(right, "", "GameFontHighlightSmall")
     frame.status:SetPoint("TOPLEFT", macroBtn, "TOPRIGHT", 12, -26)
@@ -979,21 +972,14 @@ function ns:CreateConfig()
         if not bar then return end
         if button == "RightButton" then ns:SetBarIcon(bar, nil) else ns:ToggleIconSearch() end
     end)
-    SetTooltip(well, "Button icon",
-        "Drop a spell, item, toy, mount, macro, equipment set or outfit here to use its icon. "
-            .. "If it's on the bar, the button also shows its cooldown, as with ctrl-click.",
-        "You can also drag an entry here from the grid below.",
-        "Click: search for an icon. Right-click: reset.")
+    SetTooltip(well, "Button icon", "Drop something here to use its icon.", "Click: search. Right-click: reset.")
     frame.iconWell = well
 
     local iconBtn = CreateButton(right, "Change...", 80)
     iconBtn:SetPoint("LEFT", well, "RIGHT", 6, 0)
     iconBtn:SetScript("OnClick", function() ns:ToggleIconSearch() end)
     iconBtn:SetMotionScriptsWhileDisabled(true)
-    SetTooltip(iconBtn, "Change icon",
-        "Search for an icon by the name of a spell, item, mount, toy or macro, or by ID. "
-            .. "The bar keeps the icon you pick, also when you change the bar.",
-        "All icons... in the search opens Blizzard's icon picker. Ctrl-click an entry below to use its icon instead.")
+    SetTooltip(iconBtn, "Change icon", "Search icons by name or ID.")
     local iconReset = CreateButton(right, "Reset", 60)
     iconReset:SetPoint("LEFT", iconBtn, "RIGHT", 4, 0)
     iconReset:SetScript("OnClick", function()
@@ -1001,7 +987,7 @@ function ns:CreateConfig()
         if bar then ns:SetBarIcon(bar, nil) end
     end)
     iconReset:SetMotionScriptsWhileDisabled(true)
-    SetTooltip(iconReset, "Reset icon", "Use the first entry's icon again, also after a ctrl-click picked another entry. It also shows that entry's cooldown.")
+    SetTooltip(iconReset, "Reset icon", "Back to the first entry's icon and cooldown.")
     frame.iconReset = iconReset
     frame.iconState = CreateLabel(right, "", "GameFontDisableSmall")
     frame.iconState:SetPoint("LEFT", iconReset, "RIGHT", 8, 0)
@@ -1009,7 +995,7 @@ function ns:CreateConfig()
     frame.iconState:SetWordWrap(false)
 
     CreateLabel(right, "Tooltip", "GameFontHighlight"):SetPoint("TOPLEFT", 0, -114)
-    local tipBox = CreateEditBox(right, 214)
+    local tipBox = CreateEditBox(right, 344)
     tipBox:SetPoint("TOPLEFT", 66, -110)
     tipBox:SetMaxLetters(80)
     AddPlaceholder(tipBox, "Blank: the entry's tooltip")
@@ -1027,69 +1013,8 @@ function ns:CreateConfig()
         self:SetText(bar and bar.tooltip or "")
         self:ClearFocus()
     end)
-    SetTooltip(tipBox, "Tooltip",
-        "Shown when you hover over the bar's action button, instead of the entry's own tooltip.",
-        "Leave blank to show the tooltip of the entry with the gold frame, or the bar's name when it has its own icon.")
+    SetTooltip(tipBox, "Tooltip", "Text shown when hovering the action button.", "Blank: the gold-framed entry's tooltip.")
     frame.tooltipBox = tipBox
-
-    -- the bar's key: click, then press a key
-    CreateLabel(right, "Key", "GameFontHighlight"):SetPoint("TOPLEFT", 292, -114)
-    local keyBtn = CreateButton(right, "", 96)
-    keyBtn:SetPoint("TOPRIGHT", 0, -109)
-    keyBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    keyBtn:SetMotionScriptsWhileDisabled(true)
-    local MODIFIER_KEYS = {
-        LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
-        LMETA = true, RMETA = true, UNKNOWN = true,
-    }
-    local MOUSE_KEYS = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
-    local function StopCapture(self)
-        if not self.capturing then return end
-        self.capturing = nil
-        self:SetScript("OnKeyDown", nil)
-        self:EnableKeyboard(false)
-        ns:RefreshConfig()
-    end
-    -- the key with the modifiers held, as the game writes bindings ("ALT-CTRL-SHIFT-F")
-    local function Chord(key)
-        if CreateKeyChordStringUsingMetaKeyState then return CreateKeyChordStringUsingMetaKeyState(key) end
-        local s = ""
-        if IsAltKeyDown() then s = s .. "ALT-" end
-        if IsControlKeyDown() then s = s .. "CTRL-" end
-        if IsShiftKeyDown() then s = s .. "SHIFT-" end
-        return s .. key
-    end
-    local function Capture(self, key)
-        if MODIFIER_KEYS[key] then return end -- wait for the key that goes with it
-        local bar = ns:GetBar(self.barId or 0)
-        StopCapture(self)
-        if key == "ESCAPE" or not bar then return end
-        ns:SetBarKey(bar, Chord(key))
-    end
-    keyBtn:SetScript("OnClick", function(self, button)
-        if self.capturing then StopCapture(self) return end -- clicking again cancels
-        local bar = SelectedBar()
-        if not bar or not ns:CheckCombat() then return end
-        if button == "RightButton" then
-            ns:SetBarKey(bar, nil)
-            return
-        end
-        self.capturing = true
-        self.barId = bar.id
-        self:EnableKeyboard(true)
-        self:SetPropagateKeyboardInput(false)
-        self:SetScript("OnKeyDown", Capture)
-        self:SetText("Press a key")
-    end)
-    keyBtn:HookScript("OnMouseDown", function(self, button)
-        if self.capturing and MOUSE_KEYS[button] then Capture(self, MOUSE_KEYS[button]) end
-    end)
-    keyBtn:HookScript("OnHide", StopCapture)
-    SetTooltip(keyBtn, "Key",
-        "Click, then press a key, with Shift, Ctrl or Alt if you like. Pressing it uses the entry with the gold frame (the first one, unless you ctrl-clicked another), whether the popup is open or not.",
-        "Right-click: no key. Escape: cancel.",
-        "While Flyout Bars is loaded, the key does this instead of what it's bound to in the game's Key Bindings. Those stay as they are.")
-    frame.keyBtn = keyBtn
 
     -- layout section
     CreateHeader(right, "Popup", -136)
@@ -1101,12 +1026,7 @@ function ns:CreateConfig()
         local b = CreateSegment(right, d[2], 52)
         if prev then b:SetPoint("LEFT", prev, "RIGHT", 2, 0) else b:SetPoint("TOPLEFT", 60, -158) end
         b:SetScript("OnClick", function() SetOption("direction", d[1]) ns:RefreshConfig() end)
-        SetTooltip(b, "Opens " .. d[2]:lower(),
-            ("The popup opens %s from the action button, as a %s line of buttons (see %s)."):format(
-                d[2]:lower() == "up" and "upward" or d[2]:lower() == "down" and "downward" or ("to the " .. d[2]:lower()),
-                (d[1] == "UP" or d[1] == "DOWN") and "vertical" or "horizontal",
-                (d[1] == "UP" or d[1] == "DOWN") and "Columns" or "Rows"),
-            "A bar inside another bar opens this way from the button it's on.")
+        SetTooltip(b, "Opens " .. d[2]:lower(), "Which way the popup opens from its button.")
         frame.dirButtons[d[1]] = b
         prev = b
     end
@@ -1115,26 +1035,21 @@ function ns:CreateConfig()
     frame.spacingBox:SetPoint("TOPRIGHT", -26, -159)
     local spacingLabel = CreateLabel(right, "Spacing", "GameFontHighlight")
     spacingLabel:SetPoint("RIGHT", frame.spacingBox.minus, "LEFT", -8, 0)
-    SetTooltip(frame.spacingBox, "Spacing", "Gap between the popup's buttons, in pixels.")
+    SetTooltip(frame.spacingBox, "Spacing", "Gap between buttons, in pixels.")
 
     frame.closeCheck = CreateCheck(right, "Close after use", function(on) SetOption("closeOnUse", on) end)
     frame.closeCheck:SetPoint("TOPLEFT", -4, -186)
-    SetTooltip(frame.closeCheck, "Close after use",
-        "Checked: the popup closes after you use one of its buttons.",
-        "Unchecked: it stays open until you click the action button again, press Escape, click somewhere else, or Auto-hide closes it.")
+    SetTooltip(frame.closeCheck, "Close after use", "Close the popup after using a button.")
 
     frame.bgCheck = CreateCheck(right, "Background", function(on) SetOption("showBackground", on) end)
     frame.bgCheck:SetPoint("TOPLEFT", 136, -186)
-    SetTooltip(frame.bgCheck, "Background", "Show a dark backdrop and border behind the popup's buttons.")
+    SetTooltip(frame.bgCheck, "Background", "Dark backdrop behind the popup.")
 
     frame.hideBox = CreateStepper(right, 0, 30, function(v) SetOption("autoHide", v) end)
     frame.hideBox:SetPoint("TOPRIGHT", -26, -187)
     local hideLabel = CreateLabel(right, "Auto-hide (s)", "GameFontHighlight")
     hideLabel:SetPoint("RIGHT", frame.hideBox.minus, "LEFT", -8, 0)
-    SetTooltip(frame.hideBox, "Auto-hide",
-        "Seconds the mouse can be away from the popup before it closes.",
-        "0 = stay open until you click the action button again, press Escape or click somewhere else.",
-        "While this window is open, popups don't auto-hide, so you can adjust them.")
+    SetTooltip(frame.hideBox, "Auto-hide", "Close after the mouse is away this many seconds. 0: never.")
 
     frame.charCheck = CreateCheck(right, "Character only", function(on)
         local bar = SelectedBar()
@@ -1148,9 +1063,8 @@ function ns:CreateConfig()
     end)
     frame.numCheck:SetPoint("TOPLEFT", 136, -212)
     SetTooltip(frame.numCheck, "Number keys",
-        "Unchecked: the key of the bar's action button uses the gold-framed entry right away. Clicking the action button opens the popup.",
-        "Checked: the key opens the popup, and pressing it again uses the gold-framed entry. While the popup is open, 1-9 and 0 use its buttons instead of what they do on your action bars, and each button shows its key.",
-        "A number that's the action button's key is skipped: with the bar on 3, the buttons get 1, 2, 4, 5 and so on. Works in combat. Closing the popup gives the keys back.")
+        "On: the button's key opens the popup, and 1-0 pick from it.",
+        "Off: the button's key uses the gold-framed entry.")
 
     frame.linesBox = CreateStepper(right, 1, 12, function(v) SetOption("lines", v) end)
     frame.linesBox:SetPoint("TOPRIGHT", -26, -213)
@@ -1161,20 +1075,15 @@ function ns:CreateConfig()
         local horizontal = bar and (bar.direction == "LEFT" or bar.direction == "RIGHT")
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(horizontal and "Rows" or "Columns", 1, 1, 1)
-        GameTooltip:AddLine(("How many %s the popup has. Entries fill the %s nearest the action button first, then the popup grows %s."):format(
-            horizontal and "rows" or "columns", horizontal and "column" or "row",
-            bar and bar.direction:lower() or "outward"), nil, nil, nil, true)
-        GameTooltip:AddLine("1 = a single line.", nil, nil, nil, true)
+        GameTooltip:AddLine(("How many %s the popup has. 1: a single line."):format(horizontal and "rows" or "columns"),
+            nil, nil, nil, true)
         GameTooltip:Show()
     end
     for _, w in ipairs({ frame.linesBox, frame.linesBox.minus, frame.linesBox.plus }) do
         w:HookScript("OnEnter", LinesTooltip)
         w:HookScript("OnLeave", GameTooltip_Hide)
     end
-    SetTooltip(frame.charCheck, "Character only",
-        "Checked: the bar is only on this character, and its macro goes in this character's macros.",
-        "Unchecked: the bar is on all your characters, and its macro goes in the account-wide (General) macros.",
-        "Switching keeps the macro on the same action bar slots.")
+    SetTooltip(frame.charCheck, "Character only", "Only on this character. Off: on all your characters.")
 
     -- contents section
     frame.contentsHeader = CreateHeader(right, "Contents", -246)
@@ -1219,9 +1128,7 @@ function ns:CreateConfig()
         end
     end
     addBox:SetScript("OnEnterPressed", Adder("auto"))
-    SetTooltip(addBox, "Add by name or ID",
-        "Press Enter to add whatever matches first (pet command, spell, item, macro, equipment set, then outfit),",
-        "or use a button to say which kind it is.")
+    SetTooltip(addBox, "Add by name or ID", "Enter: add the first match. Or use a button to pick the kind.")
     local addSpell = CreateButton(right, "Spell", 52)
     addSpell:SetPoint("LEFT", addBox, "RIGHT", 8, 0)
     addSpell:SetScript("OnClick", Adder("spell"))
@@ -1231,21 +1138,14 @@ function ns:CreateConfig()
     local addMacro = CreateButton(right, "Macro", 52)
     addMacro:SetPoint("LEFT", addItem, "RIGHT", 4, 0)
     addMacro:SetScript("OnClick", Adder("macro"))
-    SetTooltip(addSpell, "Add spell",
-        "Adds the spell, pet spell or pet command named in the box (or its spell ID, or a shift-clicked link).",
-        "You can also drag spells in from the spellbook, the pet bar or the mount journal.")
-    SetTooltip(addItem, "Add item",
-        "Adds the item or toy named in the box (or its item ID, or a shift-clicked link). The game only knows the names of items it has seen, so the ID or a link works best.",
-        "You can also drag items in from your bags, the character window or the toy box.")
-    SetTooltip(addMacro, "Add macro",
-        "Adds your macro with this name, or the bar with this name (a bar inside this bar).",
-        "You can also drag macros in from the macro window, and bars from the bar list on the left.")
+    SetTooltip(addSpell, "Add spell", "Adds the spell or pet command in the box.")
+    SetTooltip(addItem, "Add item", "Adds the item or toy in the box. An ID or link works best.")
+    SetTooltip(addMacro, "Add macro", "Adds the macro or bar in the box.")
     local addGear = CreateButton(right, "Outfits", 66)
     addGear:SetPoint("LEFT", addMacro, "RIGHT", 4, 0)
     addGear:SetScript("OnClick", function(self) OpenGearMenu(self) end)
     addGear:SetMotionScriptsWhileDisabled(true)
-    SetTooltip(addGear, "Outfits and equipment sets",
-        "Lists this character's transmog outfits and equipment sets. Click one to add it to the bar, or click a ticked one to remove it.")
+    SetTooltip(addGear, "Outfits", "Add or remove this character's outfits and equipment sets.")
 
     -- feedback line
     frame.feedback = CreateLabel(right, "", "GameFontHighlightSmall")
@@ -1257,7 +1157,7 @@ function ns:CreateConfig()
     local pickup = CreateButton(right, "Pick Up Macro", 112)
     pickup:SetPoint("BOTTOMLEFT", 0, 4)
     pickup:SetScript("OnClick", Pickup)
-    SetTooltip(pickup, "Pick Up Macro", "Puts the macro on your cursor. Click an action bar slot to place it.")
+    SetTooltip(pickup, "Pick Up Macro", "Put the macro on your cursor, for an action bar.")
     local preview = CreateButton(right, "Show Popup", 96)
     ns.previewButton = preview
     frame.previewBtn = preview
@@ -1266,9 +1166,7 @@ function ns:CreateConfig()
         local bar = SelectedBar()
         if bar then ns:PreviewBar(bar) end
     end)
-    SetTooltip(preview, "Show / Hide Popup",
-        "Opens the popup next to the macro's action button, as if you'd clicked it.",
-        "While this window is open, popups stay open, so you can see your changes on the bar as you make them.")
+    SetTooltip(preview, "Show / Hide Popup", "Opens the popup, to see your changes.")
     local dup = CreateButton(right, "Duplicate", 80)
     dup:SetPoint("LEFT", preview, "RIGHT", 4, 0)
     dup:SetScript("OnClick", function()
@@ -1279,14 +1177,14 @@ function ns:CreateConfig()
             ns:RefreshConfig()
         end
     end)
-    SetTooltip(dup, "Duplicate", "Creates a copy of this bar with the same contents and settings.")
+    SetTooltip(dup, "Duplicate", "Copies this bar.")
     local delete = CreateButton(right, "Delete", 80)
     delete:SetPoint("BOTTOMRIGHT", 0, 4)
     delete:SetScript("OnClick", function()
         local bar = SelectedBar()
         if bar then StaticPopup_Show("FMD_DELETE_BAR", ns:BarLabel(bar), nil, bar.id) end
     end)
-    SetTooltip(delete, "Delete", "Deletes this bar and its macro, after asking. Bars that held it lose it.")
+    SetTooltip(delete, "Delete", "Deletes this bar and its macro.")
     frame.editButtons = { renameBtn, well, iconBtn, iconReset, addSpell, addItem, addMacro, addGear, pickup, preview, dup, delete, newBtn }
 
     -- cursor highlight for the grid
@@ -1372,9 +1270,6 @@ function ns:RefreshConfig()
     frame.bgCheck:SetChecked(bar.showBackground ~= false)
     frame.charCheck:SetChecked(bar.perCharacter)
     frame.numCheck:SetChecked(bar.numberKeys)
-    if not frame.keyBtn.capturing then
-        frame.keyBtn:SetText(bar.key and self.KeyText(bar.key) or "|cff808080Set key|r")
-    end
     if not frame.hideBox:HasFocus() then frame.hideBox:SetText(tostring(bar.autoHide)) end
     if not frame.spacingBox:HasFocus() then frame.spacingBox:SetText(tostring(bar.spacing)) end
     if not frame.linesBox:HasFocus() then frame.linesBox:SetText(tostring(bar.lines or 1)) end

@@ -148,6 +148,7 @@ function ns:InitDB()
         for k, v in pairs(DEFAULTS) do
             if bar[k] == nil then bar[k] = v end
         end
+        bar.key = nil -- a bar's own key, only in 2.4.0 test versions
         bar.entries = bar.entries or {}
         if bar.id >= db.nextId then db.nextId = bar.id + 1 end
     end
@@ -1133,44 +1134,6 @@ function ns:SetBarTooltip(bar, text)
     if bar.tooltip == text then return end
     bar.tooltip = text
     self:RefreshConfig()
-end
-
--- The bar's key (a binding like "SHIFT-F", or nil to clear it): pressing it uses the bar's button entry,
--- the gold-framed one, whether the popup is open or not. A key belongs to one bar, so another bar using
--- it loses it. While the addon is loaded, the key does this instead of what it's bound to in the game.
-function ns:SetBarKey(bar, key)
-    if not self:CheckCombat() then return end
-    if key == "" then key = nil end
-    if bar.key == key then return end
-    local notes = {}
-    if key then
-        for _, other in ipairs(self:Bars()) do
-            if other ~= bar and other.key == key then
-                other.key = nil
-                notes[#notes + 1] = ("\"%s\" no longer has it."):format(self:BarLabel(other))
-            end
-        end
-        local action = GetBindingAction and GetBindingAction(key)
-        if action and action ~= "" then
-            local label = (GetBindingName and GetBindingName(action)) or _G["BINDING_NAME_" .. action] or action
-            notes[#notes + 1] = ("It was bound to %s, which it now replaces while Flyout Bars is loaded."):format(label)
-        end
-    end
-    bar.key = key
-    self:ApplyKeys()
-    self:RefreshConfig()
-    if key then
-        self:Notify(("%s now uses the gold-framed entry of \"%s\". %s"):format(self.KeyText(key), self:BarLabel(bar),
-            table.concat(notes, " ")), "ok")
-    else
-        self:Notify(("\"%s\" has no key now."):format(self:BarLabel(bar)), "ok")
-    end
-end
-
--- A key binding as the game shows it (for example "s-F" for SHIFT-F).
-function ns.KeyText(key)
-    if not key then return "" end
-    return (GetBindingText and GetBindingText(key)) or key
 end
 
 function ns:SetNumberKeys(bar, on)
