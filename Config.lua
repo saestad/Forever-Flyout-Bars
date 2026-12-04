@@ -1057,14 +1057,29 @@ function ns:CreateConfig()
     end)
     frame.charCheck:SetPoint("TOPLEFT", -4, -212)
 
-    frame.numCheck = CreateCheck(right, "Number keys", function(on)
+    frame.numCheck = CreateCheck(right, "Keys", function(on)
         local bar = SelectedBar()
         if bar then ns:SetNumberKeys(bar, on) end
     end)
     frame.numCheck:SetPoint("TOPLEFT", 136, -212)
-    SetTooltip(frame.numCheck, "Number keys",
-        "On: the button's key opens the popup, and 1-0 pick from it.",
+    SetTooltip(frame.numCheck, "Keys",
+        "On: the button's key opens the popup, and your keys pick from it.",
         "Off: the button's key uses the gold-framed entry.")
+
+    -- the key list, one for all bars
+    local keysBtn = CreateButton(right, "Set...", 56)
+    keysBtn:SetPoint("LEFT", frame.numCheck.label, "RIGHT", 6, 0)
+    keysBtn:SetScript("OnClick", function() StaticPopup_Show("FMD_POPUP_KEYS") end)
+    keysBtn:SetMotionScriptsWhileDisabled(true)
+    keysBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Popup keys", 1, 1, 1)
+        GameTooltip:AddLine(table.concat(ns:PopupKeys(), " "), nil, nil, nil, true)
+        GameTooltip:AddLine("Same for all bars.", nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    keysBtn:SetScript("OnLeave", GameTooltip_Hide)
+    frame.keysBtn = keysBtn
 
     frame.linesBox = CreateStepper(right, 1, 12, function(v) SetOption("lines", v) end)
     frame.linesBox:SetPoint("TOPRIGHT", -26, -213)
@@ -1185,7 +1200,7 @@ function ns:CreateConfig()
         if bar then StaticPopup_Show("FMD_DELETE_BAR", ns:BarLabel(bar), nil, bar.id) end
     end)
     SetTooltip(delete, "Delete", "Deletes this bar and its macro.")
-    frame.editButtons = { renameBtn, well, iconBtn, iconReset, addSpell, addItem, addMacro, addGear, pickup, preview, dup, delete, newBtn }
+    frame.editButtons = { renameBtn, well, iconBtn, iconReset, addSpell, addItem, addMacro, addGear, pickup, preview, dup, delete, newBtn, frame.keysBtn }
 
     -- cursor highlight for the grid
     local cursorWatcher = CreateFrame("Frame", nil, frame)
@@ -1195,6 +1210,40 @@ function ns:CreateConfig()
 
     return frame
 end
+
+-- The popup keys (see ns:SetPopupKeys): typed in order, separated by spaces.
+local function PopupKeysBox(dialog)
+    return dialog.editBox or dialog.EditBox or (dialog.GetEditBox and dialog:GetEditBox())
+end
+
+StaticPopupDialogs["FMD_POPUP_KEYS"] = {
+    text = "Keys for popup buttons, in order, separated by spaces.\nBlank: 1 2 3 4 5 6 7 8 9 0",
+    button1 = ACCEPT or OKAY,
+    button2 = CANCEL or NO,
+    hasEditBox = true,
+    editBoxWidth = 260,
+    OnShow = function(self)
+        local box = PopupKeysBox(self)
+        if box then
+            box:SetText(table.concat(ns:PopupKeys(), " "))
+            box:HighlightText()
+            box:SetFocus()
+        end
+    end,
+    OnAccept = function(self)
+        local box = PopupKeysBox(self)
+        if box then ns:SetPopupKeys(box:GetText()) end
+    end,
+    EditBoxOnEnterPressed = function(self)
+        ns:SetPopupKeys(self:GetText())
+        self:GetParent():Hide()
+    end,
+    EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+}
 
 StaticPopupDialogs["FMD_DELETE_BAR"] = {
     text = "Delete the popup bar \"%s\" and its macro?",

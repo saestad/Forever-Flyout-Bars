@@ -32,8 +32,6 @@ local GRID = {
 
 local ACTION_ATTRIBUTES = { "type", "spell", "item", "toy", "macro", "macrotext", "equipmentset", "outfit-index", "action" }
 
--- Number keys for a popup's buttons (bar.numberKeys), in this order, skipping taken ones (ApplyKeys)
-local NUMBER_KEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" }
 
 -- Runs in the restricted environment when the macro does /click FMDToggleN.
 local TOGGLE_SNIPPET = [[
@@ -680,19 +678,21 @@ function ns:ApplyKeys()
             popup:SetAttribute("fmd-nopenkeys", #keys)
             for k, key in ipairs(keys) do popup:SetAttribute("fmd-openkey" .. k, key) end
 
-            -- number keys, skipping the keys that already use the gold-framed entry: with the bar on the
-            -- action button bound to 3, the buttons get 1, 2, 4, 5, ... so every button keeps a key
+            -- popup keys (1-9 and 0, or the player's own list), skipping the keys that already use the
+            -- gold-framed entry: with the bar on the action button bound to 3, the buttons get 1, 2, 4, 5, ...
+            -- so every button keeps a key
             local taken = {}
             for _, key in ipairs(keys) do taken[key] = true end
+            local list = self:PopupKeys()
             local numKeys, k = 0, 1
             if bar.numberKeys then
                 for i = 1, #bar.entries do
-                    while NUMBER_KEYS[k] and taken[NUMBER_KEYS[k]] do k = k + 1 end
-                    local key, button = NUMBER_KEYS[k], fr.buttons[i]
+                    while list[k] and taken[list[k]] do k = k + 1 end
+                    local key, button = list[k], fr.buttons[i]
                     if not (key and button) then break end
                     popup:SetAttribute("fmd-numkey" .. i, key)
                     popup:SetAttribute("fmd-numbtn" .. i, button:GetName())
-                    button.hotkey:SetText(key)
+                    button.hotkey:SetText(self.KeyLabel(key))
                     numKeys, k = i, k + 1
                 end
             end

@@ -1136,6 +1136,38 @@ function ns:SetBarTooltip(bar, text)
     self:RefreshConfig()
 end
 
+-- The keys for popup buttons (bars with Keys on), in button order. One list for all bars.
+local DEFAULT_POPUP_KEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" }
+
+function ns:PopupKeys()
+    local keys = self.db and self.db.popupKeys
+    if type(keys) == "table" and #keys > 0 then return keys end
+    return DEFAULT_POPUP_KEYS
+end
+
+-- Set the list from text like "1 2 3 Q E R" or "q, e, shift-r" (blank: back to 1-9 and 0).
+function ns:SetPopupKeys(text)
+    if not self:CheckCombat() then return end
+    local keys, seen = {}, {}
+    for key in tostring(text or ""):gmatch("[^%s,]+") do
+        key = key:upper()
+        if not seen[key] and #keys < self.MAX_ENTRIES then
+            seen[key] = true
+            keys[#keys + 1] = key
+        end
+    end
+    self.db.popupKeys = #keys > 0 and keys or nil
+    self:BuildAll() -- (rebinds the keys, see ApplyKeys)
+    self:RefreshConfig()
+    self:Notify("Popup keys: " .. table.concat(self:PopupKeys(), " "), "ok")
+end
+
+-- A key as action buttons show it (for example "s-Q" for SHIFT-Q).
+function ns.KeyLabel(key)
+    local ok, text = pcall(GetBindingText, key, true)
+    return ok and type(text) == "string" and text ~= "" and text or key
+end
+
 function ns:SetNumberKeys(bar, on)
     if not self:CheckCombat() then return end
     bar.numberKeys = on and true or false
