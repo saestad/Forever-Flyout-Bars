@@ -678,31 +678,48 @@ function ns:ApplyKeys()
             popup:SetAttribute("fmd-nopenkeys", #keys)
             for k, key in ipairs(keys) do popup:SetAttribute("fmd-openkey" .. k, key) end
 
-            -- popup keys (1-9 and 0, or the player's own list), skipping the keys that already use the
-            -- gold-framed entry: with the bar on the action button bound to 3, the buttons get 1, 2, 4, 5, ...
-            -- so every button keeps a key
-            local taken = {}
-            for _, key in ipairs(keys) do taken[key] = true end
-            local list = self:PopupKeys()
-            local numKeys, k = 0, 1
+            -- Popup keys (1-9 and 0, or the player's own list): button n gets the n-th key. The gold-framed
+            -- button already has the action button's key (keys), so it gets no other one, and shows that key.
+            -- A button whose own key is the action button's key gets one that's left over instead (the
+            -- gold-framed button's, first). So every button has one key: with the third entry gold-framed
+            -- and the bar on 2, the buttons show 1, 3, 2, 4, ...
+            local numKeys = 0
+            for _, button in ipairs(fr.buttons) do button.hotkey:SetText("") end
             if bar.numberKeys then
-                local goldIndex = first and index
+                local list = self:PopupKeys()
+                local taken = {}
+                for _, key in ipairs(keys) do taken[key] = true end
+                local goldIndex = #keys > 0 and index or nil
+                local assigned, given, waiting = {}, {}, {}
                 for i = 1, #bar.entries do
-                    -- the gold-framed button keeps its own key when that's the action button's key anyway
-                    -- (third entry gold-framed, bar on the action button bound to 3: it stays 3)
                     if i ~= goldIndex then
-                        while list[k] and taken[list[k]] do k = k + 1 end
+                        local key = list[i]
+                        if key and not taken[key] then
+                            assigned[i], given[key] = key, true
+                        else
+                            waiting[#waiting + 1] = i
+                        end
                     end
-                    local key, button = list[k], fr.buttons[i]
-                    if not (key and button) then break end
-                    popup:SetAttribute("fmd-numkey" .. i, key)
-                    popup:SetAttribute("fmd-numbtn" .. i, button:GetName())
-                    button.hotkey:SetText(self.KeyLabel(key))
-                    numKeys, k = i, k + 1
+                end
+                local k = 1
+                for _, i in ipairs(waiting) do
+                    while list[k] and (taken[list[k]] or given[list[k]]) do k = k + 1 end
+                    if not list[k] then break end
+                    assigned[i], given[list[k]] = list[k], true
+                end
+                for i = 1, #bar.entries do
+                    local button = fr.buttons[i]
+                    if button and assigned[i] then
+                        numKeys = numKeys + 1
+                        popup:SetAttribute("fmd-numkey" .. numKeys, assigned[i])
+                        popup:SetAttribute("fmd-numbtn" .. numKeys, button:GetName())
+                        button.hotkey:SetText(self.KeyLabel(assigned[i]))
+                    elseif button and i == goldIndex then
+                        button.hotkey:SetText(self.KeyLabel(keys[1]))
+                    end
                 end
             end
             popup:SetAttribute("fmd-numkeys", numKeys)
-            for i = numKeys + 1, #fr.buttons do fr.buttons[i].hotkey:SetText("") end
 
             -- Without number keys, the keys of the bar's action button use the gold-framed entry right away;
             -- clicking the action button still opens the popup. With number keys, the keys open the popup,
