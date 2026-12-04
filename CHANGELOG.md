@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.0 (in testing)
+
+New:
+- **Pet actions** in popups: drag a pet spell or command from the pet bar or the pet tab of the spellbook, or type its name. The pet commands (Attack, Follow, Stay, Move To, Assist, Defensive, Passive) work in combat and for whichever pet is out. The pet's current command and mode are highlighted, as on the pet bar, and they're greyed out while you have no pet.
+- **A key for each bar**: click **Key** under *Action button* in the editor and press a key (with Shift, Ctrl or Alt if you like). Pressing it uses the bar's gold-framed entry (the first one, unless you ctrl-clicked another), whether the popup is open or not, also in combat. Clicking the action button still opens the popup. Right-click **Key** to remove it. While Flyout Bars is loaded, the key does this instead of what it's bound to in the game's Key Bindings, which stay as they are. A key belongs to one bar.
+- **Number keys**: with **Number keys** checked for a bar, 1-9 and 0 use the first ten buttons of its popup while it's open, and each button shows its number. Closing the popup gives the keys back to your action bars.
+
 ## 2.3.0
 
 New:

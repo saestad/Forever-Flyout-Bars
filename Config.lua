@@ -251,7 +251,7 @@ local function UpdateDropHint()
     if not frame or not frame:IsShown() then return end
     local kind = GetCursorInfo()
     local accept = (kind == "spell" or kind == "item" or kind == "mount" or kind == "macro" or kind == "companion"
-        or kind == "equipmentset" or kind == "outfit") and SelectedBar() ~= nil
+        or kind == "equipmentset" or kind == "outfit" or kind == "petaction") and SelectedBar() ~= nil
     if accept then SetBorderColor(frame.grid, 1, 0.82, 0, 0.9) else SetBorderColor(frame.grid, 1, 1, 1, 0.15) end
     if accept then SetBorderColor(frame.iconWell, 1, 0.82, 0, 0.9) else SetBorderColor(frame.iconWell, 0, 0, 0, 0.6) end
     frame.grid.dropText:SetShown(accept)
@@ -991,10 +991,10 @@ function ns:CreateConfig()
     frame.iconState:SetWordWrap(false)
 
     CreateLabel(right, "Tooltip", "GameFontHighlight"):SetPoint("TOPLEFT", 0, -114)
-    local tipBox = CreateEditBox(right, 344)
+    local tipBox = CreateEditBox(right, 214)
     tipBox:SetPoint("TOPLEFT", 66, -110)
     tipBox:SetMaxLetters(80)
-    AddPlaceholder(tipBox, "Blank: the entry's tooltip, or the name with its own icon")
+    AddPlaceholder(tipBox, "Blank: the entry's tooltip")
     -- remember which bar is being edited, in case another bar is selected before the text is committed
     tipBox:HookScript("OnEditFocusGained", function(self) self.barId = ns.selectedBarId end)
     tipBox:HookScript("OnEditFocusLost", function(self)
@@ -1013,6 +1013,65 @@ function ns:CreateConfig()
         "Shown when you hover over the bar's action button, instead of the entry's own tooltip.",
         "Leave blank to show the tooltip of the entry with the gold frame, or the bar's name when it has its own icon.")
     frame.tooltipBox = tipBox
+
+    -- the bar's key: click, then press a key
+    CreateLabel(right, "Key", "GameFontHighlight"):SetPoint("TOPLEFT", 292, -114)
+    local keyBtn = CreateButton(right, "", 96)
+    keyBtn:SetPoint("TOPRIGHT", 0, -109)
+    keyBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    keyBtn:SetMotionScriptsWhileDisabled(true)
+    local MODIFIER_KEYS = {
+        LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
+        LMETA = true, RMETA = true, UNKNOWN = true,
+    }
+    local MOUSE_KEYS = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
+    local function StopCapture(self)
+        if not self.capturing then return end
+        self.capturing = nil
+        self:SetScript("OnKeyDown", nil)
+        self:EnableKeyboard(false)
+        ns:RefreshConfig()
+    end
+    -- the key with the modifiers held, as the game writes bindings ("ALT-CTRL-SHIFT-F")
+    local function Chord(key)
+        if CreateKeyChordStringUsingMetaKeyState then return CreateKeyChordStringUsingMetaKeyState(key) end
+        local s = ""
+        if IsAltKeyDown() then s = s .. "ALT-" end
+        if IsControlKeyDown() then s = s .. "CTRL-" end
+        if IsShiftKeyDown() then s = s .. "SHIFT-" end
+        return s .. key
+    end
+    local function Capture(self, key)
+        if MODIFIER_KEYS[key] then return end -- wait for the key that goes with it
+        local bar = ns:GetBar(self.barId or 0)
+        StopCapture(self)
+        if key == "ESCAPE" or not bar then return end
+        ns:SetBarKey(bar, Chord(key))
+    end
+    keyBtn:SetScript("OnClick", function(self, button)
+        if self.capturing then StopCapture(self) return end -- clicking again cancels
+        local bar = SelectedBar()
+        if not bar or not ns:CheckCombat() then return end
+        if button == "RightButton" then
+            ns:SetBarKey(bar, nil)
+            return
+        end
+        self.capturing = true
+        self.barId = bar.id
+        self:EnableKeyboard(true)
+        self:SetPropagateKeyboardInput(false)
+        self:SetScript("OnKeyDown", Capture)
+        self:SetText("Press a key")
+    end)
+    keyBtn:HookScript("OnMouseDown", function(self, button)
+        if self.capturing and MOUSE_KEYS[button] then Capture(self, MOUSE_KEYS[button]) end
+    end)
+    keyBtn:HookScript("OnHide", StopCapture)
+    SetTooltip(keyBtn, "Key",
+        "Click, then press a key, with Shift, Ctrl or Alt if you like. Pressing it uses the entry with the gold frame (the first one, unless you ctrl-clicked another), whether the popup is open or not.",
+        "Right-click: no key. Escape: cancel.",
+        "While Flyout Bars is loaded, the key does this instead of what it's bound to in the game's Key Bindings. Those stay as they are.")
+    frame.keyBtn = keyBtn
 
     -- layout section
     CreateHeader(right, "Popup", -136)
@@ -1055,6 +1114,15 @@ function ns:CreateConfig()
         if bar then ns:SetBarScope(bar, on) end
     end)
     frame.charCheck:SetPoint("TOPLEFT", -4, -212)
+
+    frame.numCheck = CreateCheck(right, "Number keys", function(on)
+        local bar = SelectedBar()
+        if bar then ns:SetNumberKeys(bar, on) end
+    end)
+    frame.numCheck:SetPoint("TOPLEFT", 136, -212)
+    SetTooltip(frame.numCheck, "Number keys",
+        "While the popup is open, 1-9 and 0 use its first ten buttons, instead of what they do on your action bars. Each button shows its number.",
+        "Works in combat. Closing the popup gives the keys back.")
 
     frame.linesBox = CreateStepper(right, 1, 12, function(v) SetOption("lines", v) end)
     frame.linesBox:SetPoint("TOPRIGHT", -26, -213)
@@ -1121,7 +1189,7 @@ function ns:CreateConfig()
     end
     addBox:SetScript("OnEnterPressed", Adder("auto"))
     SetTooltip(addBox, "Add by name or ID",
-        "Press Enter to add whatever matches first (spell, item, macro, equipment set, then outfit),",
+        "Press Enter to add whatever matches first (pet command, spell, item, macro, equipment set, then outfit),",
         "or use a button to say which kind it is.")
     local addSpell = CreateButton(right, "Spell", 52)
     addSpell:SetPoint("LEFT", addBox, "RIGHT", 8, 0)
@@ -1262,6 +1330,10 @@ function ns:RefreshConfig()
     frame.closeCheck:SetChecked(bar.closeOnUse)
     frame.bgCheck:SetChecked(bar.showBackground ~= false)
     frame.charCheck:SetChecked(bar.perCharacter)
+    frame.numCheck:SetChecked(bar.numberKeys)
+    if not frame.keyBtn.capturing then
+        frame.keyBtn:SetText(bar.key and self.KeyText(bar.key) or "|cff808080Set key|r")
+    end
     if not frame.hideBox:HasFocus() then frame.hideBox:SetText(tostring(bar.autoHide)) end
     if not frame.spacingBox:HasFocus() then frame.spacingBox:SetText(tostring(bar.spacing)) end
     if not frame.linesBox:HasFocus() then frame.linesBox:SetText(tostring(bar.lines or 1)) end

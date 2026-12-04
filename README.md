@@ -16,7 +16,7 @@ I've tried several addons like this one, but none felt polished, configurable or
 
 - **Up to 24 buttons per flyout**, with as many flyouts as you have macro slots
 - **Opens up, down, left or right**, as a single line or a grid with as many columns/rows as you want
-- **Anything you can drag**: spells, items, toys, mounts, your own macros, equipment sets and transmog outfits
+- **Anything you can drag**: spells, pet spells and commands, items, toys, mounts, your own macros, equipment sets and transmog outfits
 - **Your own icon and tooltip** if you want them: give a flyout's button a generic icon and its own tooltip text, or let it show the icon and cooldown of any entry in it
 - **Shows cooldowns and item counts**, and tints buttons when you lack mana or can't use them, like the default bars
 - **Works in combat**: opening the flyout and casting from it are fully supported
@@ -111,6 +111,16 @@ Transmog outfits:
 - Pick an outfit from the **Outfits** menu under the grid, or drag one in from the outfit list at a transmogrifier or from your action bar. **Show Equipped Gear** can be added the same ways.
 - Clicking an outfit in the popup switches to it, like an outfit on your action bar. Clicking the outfit you're already wearing takes it off, as in Blizzard's outfit list. The outfit you're wearing is highlighted, and the button shows the outfit swap cooldown.
 - An outfit this character doesn't have (looked up by name on other characters) is greyed out.
+
+Keys:
+- **Key** (under *Action button*): click it and press a key, with Shift, Ctrl or Alt if you like. Pressing that key uses the bar's gold-framed entry (the first one, unless you ctrl-clicked another), whether the popup is open or not, also in combat. Clicking the action button still opens the popup. Right-click **Key** to remove it.
+- While Flyout Bars is loaded, the key does this instead of what it's bound to in the game's Key Bindings, which stay as they are. A key belongs to one bar: giving it to another bar takes it from the first.
+- **Number keys** (under *Popup*): while the popup is open, 1-9 and 0 use its first ten buttons, and each button shows its number. Closing the popup gives the keys back to your action bars.
+
+Pet actions:
+- Drag a pet spell or command from the pet bar or the pet tab of the spellbook, or type its name (for example *Growl*, *Attack* or *Passive*).
+- Pet commands are Attack, Follow, Stay, Move To, Assist, Defensive and Passive. They work for whichever pet is out, also in combat. The pet's current command and mode are highlighted, as on the pet bar, and the buttons are greyed out while you have no pet.
+- Pet spells are cast by name, like `/cast` in a macro, so they work for every pet that has a spell of that name.
 
 Bars inside bars:
 - Drag a bar from the bar list (or its macro) into another bar's grid, or type its name. Clicking it in the popup opens that bar next to the button, in that bar's own direction, and the outer bar stays open. This also works in combat.

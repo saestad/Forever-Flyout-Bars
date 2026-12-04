@@ -19,6 +19,7 @@ local function Regions(b)
         Normal = b.normal,
         Cooldown = b.cooldown,
         Count = b.count,
+        HotKey = b.hotkey,
         Highlight = b:GetHighlightTexture(),
         Pushed = b:GetPushedTexture(),
         Checked = b.checked,

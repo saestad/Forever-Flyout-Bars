@@ -22,6 +22,7 @@ local DEFAULTS = {
     autoHide = 3, -- seconds the mouse may be away before the popup closes; 0 = never
     perCharacter = false, -- create the macro under the character's macros instead of the account-wide ones
     showBackground = true, -- dark backdrop and border behind the popup's buttons
+    numberKeys = false, -- while the popup is open, 1-9 and 0 use its first ten buttons
 }
 ns.DEFAULTS = DEFAULTS
 
@@ -222,6 +223,7 @@ end
 --   { type = "equipset", name = setName }
 --   { type = "outfit",  id = outfitID, name = outfitName }   (id 0: show your equipped gear, no transmog)
 --   { type = "bar",     id = barID }   another bar, which opens next to this entry's button (bars in bars)
+--   { type = "petcmd",  cmd = "attack" }   a pet command (see PET_COMMANDS); pet spells are spell entries
 
 local OutfitAPI = C_TransmogOutfitInfo
 local OUTFIT_CONSTS = (Constants and Constants.TransmogOutfitDataConsts) or {}
@@ -269,6 +271,142 @@ local function EquipmentSetName(nameOrID)
     if type(name) == "string" and name ~= "" then return name end
 end
 
+-- Pet commands: the pet bar's Attack, Follow, Stay and Move To, and the Assist, Defensive and Passive
+-- modes. They aren't spells, so they're entries of their own. A popup button runs the matching slash
+-- command, which works in combat and for whichever pet is out.
+-- token: the name GetPetActionInfo gives the command on the pet bar, also the global with its
+-- localized name. texture: the global with its icon.
+local PET_COMMANDS = {
+    { cmd = "attack", token = "PET_ACTION_ATTACK", name = "Attack", slash = "/petattack",
+      texture = "PET_ATTACK_TEXTURE", icon = "Interface\\Icons\\Ability_GhoulFrenzy",
+      text = "Your pet attacks your target." },
+    { cmd = "follow", token = "PET_ACTION_FOLLOW", name = "Follow", slash = "/petfollow",
+      texture = "PET_FOLLOW_TEXTURE", icon = "Interface\\Icons\\Ability_Tracking",
+      text = "Your pet stops what it's doing and follows you." },
+    { cmd = "stay", token = "PET_ACTION_WAIT", name = "Stay", slash = "/petstay",
+      texture = "PET_WAIT_TEXTURE", icon = "Interface\\Icons\\Spell_Nature_TimeStop",
+      text = "Your pet stays where it is." },
+    { cmd = "moveto", token = "PET_ACTION_MOVE_TO", name = "Move To", slash = "/petmoveto",
+      texture = "PET_MOVE_TO_TEXTURE", icon = "Interface\\Icons\\Ability_Hunter_Pet_Goto",
+      text = "Click a spot on the ground to send your pet there." },
+    { cmd = "assist", token = "PET_MODE_ASSIST", name = "Assist", slash = "/petassist",
+      texture = "PET_ASSIST_TEXTURE", icon = "Interface\\Icons\\Ability_Hunter_Pet_Assist",
+      text = "Your pet attacks whatever you attack." },
+    { cmd = "defensive", token = "PET_MODE_DEFENSIVEASSIST", alt = "PET_MODE_DEFENSIVE", name = "Defensive",
+      slash = "/petdefensiveassist", fallbackSlash = "/petdefensive",
+      texture = "PET_DEFENSIVE_TEXTURE", icon = "Interface\\Icons\\Ability_Defend",
+      text = "Your pet attacks whatever attacks you or it." },
+    { cmd = "passive", token = "PET_MODE_PASSIVE", name = "Passive", slash = "/petpassive",
+      texture = "PET_PASSIVE_TEXTURE", icon = "Interface\\Icons\\Ability_Seal",
+      text = "Your pet doesn't attack anything by itself." },
+}
+
+local function PetCommand(cmd)
+    for _, c in ipairs(PET_COMMANDS) do
+        if c.cmd == cmd then return c end
+    end
+end
+
+local function PetCommandName(c)
+    local name = _G[c.token] or (c.alt and _G[c.alt])
+    return type(name) == "string" and name ~= "" and name or c.name
+end
+
+local function PetCommandIcon(c)
+    local icon = _G[c.texture]
+    if type(icon) ~= "string" and type(icon) ~= "number" then icon = c.icon end
+    if type(icon) == "string" and GetFileIDFromPath then icon = GetFileIDFromPath(icon) or icon end
+    return icon
+end
+
+-- Whether a slash command exists on this client (for /petdefensiveassist, which older clients lack).
+local slashExists = {}
+local function SlashExists(slash)
+    if slashExists[slash] == nil then
+        slashExists[slash] = false
+        for key in pairs(SlashCmdList or {}) do
+            for i = 1, 9 do
+                local s = _G["SLASH_" .. key .. i]
+                if type(s) ~= "string" then break end
+                if s:lower() == slash then slashExists[slash] = true end
+            end
+        end
+    end
+    return slashExists[slash]
+end
+
+-- The pet command with this name: its name in any form the pet bar, a slash command or a player uses.
+local function PetCommandByName(text)
+    if type(text) ~= "string" then return end
+    local t = strtrim(text):lower()
+    if t == "" then return end
+    for _, c in ipairs(PET_COMMANDS) do
+        if t == c.cmd or t == c.slash or t == c.name:lower() or t == PetCommandName(c):lower()
+            or t == c.token:lower() or (c.alt and t == c.alt:lower())
+            or (c.fallbackSlash and t == c.fallbackSlash) then
+            return c
+        end
+    end
+end
+
+-- The pet bar slot with this command, and whether it's the active command or mode. nil without a pet.
+local function PetBarSlot(c)
+    if not GetPetActionInfo then return end
+    for slot = 1, (NUM_PET_ACTION_SLOTS or 10) do
+        local name, _, isToken, isActive = GetPetActionInfo(slot)
+        if isToken and (name == c.token or (c.alt and name == c.alt)) then return slot, isActive and true or false end
+    end
+end
+
+-- The slash command a popup button runs for this entry.
+function ns:PetCommandMacro(e)
+    local c = PetCommand(e.cmd)
+    if not c then return end
+    if c.fallbackSlash and not SlashExists(c.slash) then return c.fallbackSlash end
+    return c.slash
+end
+
+-- Whether the pet is doing this command or in this mode (highlighted like on the pet bar).
+function ns:PetCommandActive(e)
+    local c = PetCommand(e.cmd)
+    if not c then return false end
+    local _, active = PetBarSlot(c)
+    return active or false
+end
+
+-- What was last picked up from the pet bar or the pet spellbook. Pet commands on the cursor don't say
+-- which command they are (GetCursorInfo gives no spell for them), so this tells.
+local lastPetPickup
+if PickupPetAction then
+    hooksecurefunc("PickupPetAction", function(slot) lastPetPickup = { slot = slot } end)
+end
+if C_SpellBook and C_SpellBook.PickupSpellBookItem then
+    pcall(hooksecurefunc, C_SpellBook, "PickupSpellBookItem", function(index, bank)
+        lastPetPickup = { index = index, bank = bank }
+    end)
+end
+
+-- The entry for a "petaction" on the cursor: a pet command, or a pet spell (a spell entry, cast by name).
+function ns:PetActionEntry(spellID)
+    local name, picked
+    local p = lastPetPickup
+    if p and p.slot and GetPetActionInfo then
+        local n, _, _, _, _, _, id = GetPetActionInfo(p.slot)
+        name, picked = n, id
+    elseif p and p.index and C_SpellBook and C_SpellBook.GetSpellBookItemInfo
+        and (not (Enum and Enum.SpellBookSpellBank) or p.bank == Enum.SpellBookSpellBank.Pet) then
+        local ok, info = pcall(C_SpellBook.GetSpellBookItemInfo, p.index, p.bank)
+        if ok and type(info) == "table" then name, picked = info.name, info.spellID end
+    end
+    local cursorName = type(spellID) == "number" and spellID > 4 and GetSpellName(spellID)
+    if cursorName and picked and picked ~= spellID then name, picked = nil, nil end -- picked up something else since
+
+    local c = PetCommandByName(name) or PetCommandByName(cursorName)
+    if c then return { type = "petcmd", cmd = c.cmd } end
+    if cursorName then return { type = "spell", id = spellID } end
+    if type(picked) == "number" and picked > 4 and GetSpellName(picked) then return { type = "spell", id = picked } end
+end
+
 local infoDepth = 0 -- bars in bars: guards against a loop of bars (AddEntry refuses those anyway)
 
 function ns:EntryInfo(e)
@@ -297,6 +435,10 @@ function ns:EntryInfo(e)
         end
         local info = OutfitInfo(e)
         return (info and info.name) or e.name or "Outfit", (info and info.icon) or self.QUESTION_ICON
+    elseif e.type == "petcmd" then
+        local c = PetCommand(e.cmd)
+        if not c then return "Pet command", self.QUESTION_ICON end
+        return PetCommandName(c), PetCommandIcon(c) or self.QUESTION_ICON
     end
     return "?", self.QUESTION_ICON
 end
@@ -351,11 +493,24 @@ function ns:SetEntryTooltip(tt, e)
         tt:AddLine("Transmog outfit", 1, 1, 1)
         if not info then tt:AddLine("This character has no outfit with this name.", 1, 0.2, 0.2, true) end
         tt:Show()
+    elseif e.type == "petcmd" then
+        local c = PetCommand(e.cmd)
+        tt:SetText(c and PetCommandName(c) or "Pet command")
+        if c then tt:AddLine(c.text, 1, 1, 1, true) end
+        if not UnitExists("pet") then tt:AddLine("You have no pet out.", 1, 0.2, 0.2) end
+        tt:Show()
     end
 end
 
+-- A copy of an entry (for duplicated bars and the picked button entry).
+local function CopyEntry(e)
+    return { type = e.type, id = e.id, name = e.name, cmd = e.cmd }
+end
+ns.CopyEntry = CopyEntry
+
 local function SameEntry(a, b)
     if a.type == "outfit" then return b.type == "outfit" and a.id == b.id end -- outfits can be renamed
+    if a.type == "petcmd" then return b.type == "petcmd" and a.cmd == b.cmd end
     return a.type == b.type and a.id == b.id and a.name == b.name
 end
 
@@ -411,6 +566,11 @@ function ns:EntryFromCursor()
         -- (0 is "Show Equipped Gear")
         local entry = OutfitEntry(a)
         if entry then return entry end
+    elseif kind == "petaction" then
+        -- from the pet bar or the pet spellbook: "petaction", spellID (none for pet commands), spellbook index
+        local entry = self:PetActionEntry(a)
+        if entry then return entry end
+        return nil, "Couldn't tell which pet action that is. Try typing its name."
     end
     return nil, kind and ("Can't add that (" .. tostring(kind) .. ").") or nil
 end
@@ -428,6 +588,9 @@ function ns:EntryFromText(kind, text)
     end
 
     if kind == "spell" or kind == "auto" then
+        -- pet commands first: some of their names may also be spells, which casting by name can't use
+        local c = not spellLink and PetCommandByName(text)
+        if c then return { type = "petcmd", cmd = c.cmd } end
         local id = tonumber(spellLink or text) or LookupSpellID(text)
         if id and GetSpellName(id) then return { type = "spell", id = id } end
         if kind == "spell" then return nil, "Unknown spell: " .. text end
@@ -454,7 +617,7 @@ function ns:EntryFromText(kind, text)
         local outfit = OutfitAPI and OutfitAPI.GetOutfitInfoByName and OutfitAPI.GetOutfitInfoByName(text)
         if outfit then return { type = "outfit", id = outfit.outfitID, name = outfit.name } end
     end
-    return nil, "Couldn't find a spell, item, macro, equipment set or outfit called " .. text
+    return nil, "Couldn't find a spell, pet command, item, macro, equipment set or outfit called " .. text
 end
 
 function ns:AddEntry(bar, entry, pos)
@@ -617,11 +780,12 @@ function ns:SetButtonEntry(bar, index, keep)
         bar.buttonEntry = nil
         msg = ("\"%s\" shows its first entry's icon and cooldown again."):format(self:BarLabel(bar))
     else
-        bar.buttonEntry = { type = e.type, id = e.id, name = e.name }
+        bar.buttonEntry = CopyEntry(e)
         bar.icon = nil
         msg = ("\"%s\" shows the icon and cooldown of %s."):format(self:BarLabel(bar), name)
     end
     self:SyncMacro(bar, false, true)
+    self:ApplyKeys() -- the bar's key uses the button entry
     self:RefreshConfig()
     self:Notify(msg, "ok")
 end
@@ -738,9 +902,9 @@ function ns:DuplicateBar(src)
     local bar = { id = self.db.nextId, name = name, entries = {}, icon = src.icon, tooltip = src.tooltip }
     self.db.nextId = self.db.nextId + 1
     for k in pairs(DEFAULTS) do bar[k] = src[k] end
-    for i, e in ipairs(src.entries) do bar.entries[i] = { type = e.type, id = e.id, name = e.name } end
-    local pick = src.buttonEntry
-    if pick then bar.buttonEntry = { type = pick.type, id = pick.id, name = pick.name } end
+    for i, e in ipairs(src.entries) do bar.entries[i] = CopyEntry(e) end
+    if src.buttonEntry then bar.buttonEntry = CopyEntry(src.buttonEntry) end
+    -- (no key: a key belongs to one bar)
     if bar.perCharacter then bar.owner = CharKey() end
     tinsert(self.db.bars, bar)
 
@@ -857,7 +1021,7 @@ end
 function ns:MacroIcon(bar)
     if bar.icon then return bar.icon end
     local e = self:ButtonEntry(bar)
-    if e and (e.type == "macro" or e.type == "equipset" or e.type == "outfit" or e.type == "bar") then
+    if e and (e.type == "macro" or e.type == "equipset" or e.type == "outfit" or e.type == "bar" or e.type == "petcmd") then
         local _, icon = self:EntryInfo(e)
         if icon and icon ~= self.QUESTION_ICON then return icon end
     end
@@ -954,6 +1118,50 @@ function ns:SetBarTooltip(bar, text)
     if bar.tooltip == text then return end
     bar.tooltip = text
     self:RefreshConfig()
+end
+
+-- The bar's key (a binding like "SHIFT-F", or nil to clear it): pressing it uses the bar's button entry,
+-- the gold-framed one, whether the popup is open or not. A key belongs to one bar, so another bar using
+-- it loses it. While the addon is loaded, the key does this instead of what it's bound to in the game.
+function ns:SetBarKey(bar, key)
+    if not self:CheckCombat() then return end
+    if key == "" then key = nil end
+    if bar.key == key then return end
+    local notes = {}
+    if key then
+        for _, other in ipairs(self:Bars()) do
+            if other ~= bar and other.key == key then
+                other.key = nil
+                notes[#notes + 1] = ("\"%s\" no longer has it."):format(self:BarLabel(other))
+            end
+        end
+        local action = GetBindingAction and GetBindingAction(key)
+        if action and action ~= "" then
+            local label = (GetBindingName and GetBindingName(action)) or _G["BINDING_NAME_" .. action] or action
+            notes[#notes + 1] = ("It was bound to %s, which it now replaces while Flyout Bars is loaded."):format(label)
+        end
+    end
+    bar.key = key
+    self:ApplyKeys()
+    self:RefreshConfig()
+    if key then
+        self:Notify(("%s now uses the gold-framed entry of \"%s\". %s"):format(self.KeyText(key), self:BarLabel(bar),
+            table.concat(notes, " ")), "ok")
+    else
+        self:Notify(("\"%s\" has no key now."):format(self:BarLabel(bar)), "ok")
+    end
+end
+
+-- A key binding as the game shows it (for example "s-F" for SHIFT-F).
+function ns.KeyText(key)
+    if not key then return "" end
+    return (GetBindingText and GetBindingText(key)) or key
+end
+
+function ns:SetNumberKeys(bar, on)
+    if not self:CheckCombat() then return end
+    bar.numberKeys = on and true or false
+    self:OnBarChanged(bar)
 end
 
 ---------------------------------------------------------------------------

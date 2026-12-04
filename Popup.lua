@@ -32,6 +32,9 @@ local GRID = {
 
 local ACTION_ATTRIBUTES = { "type", "spell", "item", "toy", "macro", "macrotext", "equipmentset", "outfit-index", "action" }
 
+-- Number keys for a popup's first ten buttons (bar.numberKeys)
+local NUMBER_KEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" }
+
 -- Runs in the restricted environment when the macro does /click FMDToggleN.
 local TOGGLE_SNIPPET = [[
     local popup = self:GetFrameRef("popup")
@@ -118,6 +121,17 @@ local OPEN_NESTED = [[
             child:RegisterAutoHide(childDelay)
             child:AddToAutoHide(owner)
         end
+    end
+]]
+
+-- Opening a popup binds Escape to close it, and with number keys turned on, 1-9 and 0 to its first ten
+-- buttons. ON_HIDE takes the bindings away again. An inner bar's keys win over its outer bar's while open.
+local ON_SHOW = [[
+    self:SetBindingClick(true, "ESCAPE", self:GetAttribute("fmd-closer"))
+    local n = self:GetAttribute("fmd-numkeys") or 0
+    for i = 1, n do
+        local key, button = self:GetAttribute("fmd-numkey" .. i), self:GetAttribute("fmd-numbtn" .. i)
+        if key and button then self:SetBindingClick(true, key, button) end
     end
 ]]
 
@@ -210,6 +224,8 @@ local function UpdateChecked(b, e)
             local info = ns.OutfitInfo(e)
             active = info ~= nil and C_TransmogOutfitInfo.GetActiveOutfitID() == info.outfitID
         end
+    elseif e.type == "petcmd" then
+        active = ns:PetCommandActive(e) -- the pet's current command and mode, as on the pet bar
     end
     b.checked:SetShown(active)
 end
@@ -223,6 +239,8 @@ local function UpdateUsable(b, e)
     elseif e.type == "item" then
         local f = (C_Item and C_Item.IsUsableItem) or IsUsableItem
         if f then usable, noPower = f(e.id) end
+    elseif e.type == "petcmd" then
+        usable = UnitExists("pet") and not UnitIsDead("pet")
     end
     if usable then
         b.icon:SetVertexColor(1, 1, 1)
@@ -253,6 +271,7 @@ for _, e in ipairs({
     "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE", "BAG_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED", "UNIT_POWER_FREQUENT",
     "EQUIPMENT_SETS_CHANGED", "EQUIPMENT_SWAP_FINISHED", "PLAYER_EQUIPMENT_CHANGED",
     "TRANSMOG_DISPLAYED_OUTFIT_CHANGED", "TRANSMOG_OUTFITS_CHANGED",
+    "PET_BAR_UPDATE", "PET_BAR_UPDATE_COOLDOWN", "UNIT_PET",
 }) do
     pcall(updater.RegisterEvent, updater, e)
 end
@@ -306,6 +325,8 @@ function ns:ApplyDefaultLook(b)
     b.cooldown:SetAllPoints()
     b.count:ClearAllPoints()
     b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    b.hotkey:ClearAllPoints()
+    b.hotkey:SetPoint("TOPRIGHT", -2, -3)
 
     -- the border a Masque skin draws (its "Normal" region); the addon's own look has none
     b.normal:SetTexture(nil)
@@ -323,6 +344,8 @@ function ns:CreatePopupButton(fr, i)
     b:SetPushedTexture(PUSHED_TEXTURE)
     b.cooldown = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
     b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    -- its number key (1-9, 0), when the bar has number keys turned on
+    b.hotkey = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmallGray")
     -- shown on the equipment set you're wearing, like the "checked" state of action buttons
     b.checked = b:CreateTexture(nil, "OVERLAY")
     b.checked:Hide()
@@ -381,7 +404,7 @@ function ns:GetFrames(bar)
     closer:SetAttribute("_onclick", CLOSER_CLICK)
 
     popup:SetAttribute("fmd-closer", closer:GetName())
-    popup:SetAttribute("_onshow", [[ self:SetBindingClick(true, "ESCAPE", self:GetAttribute("fmd-closer")) ]])
+    popup:SetAttribute("_onshow", ON_SHOW)
     popup:SetAttribute("_onhide", ON_HIDE)
 
     -- No size, so it's invisible; it exists only to be /clicked by the macro.
@@ -440,6 +463,13 @@ local function ConfigureButton(b, e, bar)
         else
             local info = ns.OutfitInfo(e)
             b:SetAttribute("outfit-index", info and info.playerFacingOutfitIndex or nil)
+        end
+    elseif e.type == "petcmd" then
+        -- the pet command's slash command (/petattack, ...): works in combat, for whichever pet is out
+        local text = ns:PetCommandMacro(e)
+        if text then
+            b:SetAttribute("type", "macro")
+            b:SetAttribute("macrotext", text)
         end
     end
     b:SetAttribute("fmd-close", bar.closeOnUse and true or nil)
@@ -516,23 +546,59 @@ function ns:BuildBar(bar)
     popup.bg:SetShown(showBg)
     for _, t in ipairs(popup.edges) do t:SetShown(showBg) end
 
+    local numKeys = bar.numberKeys and math.min(n, #NUMBER_KEYS) or 0
+    popup:SetAttribute("fmd-numkeys", numKeys)
     for i, entry in ipairs(bar.entries) do
         local b = fr.buttons[i] or self:CreatePopupButton(fr, i)
         ConfigureButton(b, entry, bar)
+        if i <= numKeys then
+            popup:SetAttribute("fmd-numkey" .. i, NUMBER_KEYS[i])
+            popup:SetAttribute("fmd-numbtn" .. i, b:GetName())
+            b.hotkey:SetText(NUMBER_KEYS[i])
+        else
+            b.hotkey:SetText("")
+        end
         b:Show()
     end
     for i = n + 1, #fr.buttons do
         local b = fr.buttons[i]
         for _, attr in ipairs(ACTION_ATTRIBUTES) do b:SetAttribute(attr, nil) end
         b:SetAttribute("fmd-nested", nil)
+        b.hotkey:SetText("")
         b.entry = nil
         b:Hide()
     end
 
     self:ApplyAnchor(bar, fr.anchor) -- also lays out the buttons
     self:LinkNested()
+    self:ApplyKeys()
     if popup:IsShown() then self:UpdatePopupButtons(fr) end
     self:RequestScan()
+end
+
+---------------------------------------------------------------------------
+-- Keys: a bar's own key (bar.key) uses its button entry, the gold-framed one, whether its popup is
+-- open or not. Override bindings: they don't change the player's key bindings, and they win over them
+-- while the addon is loaded. Set out of combat, whenever a bar is built or its button entry changes.
+---------------------------------------------------------------------------
+
+local keyOwner = CreateFrame("Frame")
+
+function ns:ApplyKeys()
+    if InCombatLockdown() then self.pendingRefresh = true return end
+    ClearOverrideBindings(keyOwner)
+    local used = {}
+    for _, bar in ipairs(self:Bars()) do
+        local fr = bar.key and not used[bar.key] and self.frames[bar.id]
+        if fr then
+            used[bar.key] = true
+            local e, i = self:ButtonEntry(bar)
+            local b = e and e.type ~= "bar" and fr.buttons[i]
+            -- an empty bar, or an inner bar as its button entry: the key opens the popup instead
+            local target = b and b:GetName() or fr.toggle:GetName()
+            SetOverrideBindingClick(keyOwner, false, bar.key, target, "LeftButton")
+        end
+    end
 end
 
 function ns:BuildAll()
@@ -557,7 +623,9 @@ function ns:ReleaseBar(id)
     end
     fr.popup:SetAttribute("fmd-nchildren", 0)
     fr.popup:SetAttribute("fmd-nparents", 0)
+    fr.popup:SetAttribute("fmd-numkeys", 0)
     self.frames[id] = nil
+    self:ApplyKeys() -- its key goes too
 end
 
 ---------------------------------------------------------------------------
