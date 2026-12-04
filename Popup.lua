@@ -133,6 +133,16 @@ local ON_SHOW = [[
         local key, button = self:GetAttribute("fmd-numkey" .. i), self:GetAttribute("fmd-numbtn" .. i)
         if key and button then self:SetBindingClick(true, key, button) end
     end
+    -- the keys of the action button(s) holding the bar: pressing the key that opened the popup again
+    -- uses the gold-framed entry (also over a number key, if they're the same key)
+    local first = self:GetAttribute("fmd-firstbtn")
+    if first then
+        n = self:GetAttribute("fmd-nopenkeys") or 0
+        for i = 1, n do
+            local key = self:GetAttribute("fmd-openkey" .. i)
+            if key then self:SetBindingClick(true, key, first) end
+        end
+    end
 ]]
 
 -- Closing a popup closes the bars opened inside it.
@@ -271,12 +281,15 @@ for _, e in ipairs({
     "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE", "BAG_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED", "UNIT_POWER_FREQUENT",
     "EQUIPMENT_SETS_CHANGED", "EQUIPMENT_SWAP_FINISHED", "PLAYER_EQUIPMENT_CHANGED",
     "TRANSMOG_DISPLAYED_OUTFIT_CHANGED", "TRANSMOG_OUTFITS_CHANGED",
-    "PET_BAR_UPDATE", "PET_BAR_UPDATE_COOLDOWN", "UNIT_PET",
+    "PET_BAR_UPDATE", "PET_BAR_UPDATE_COOLDOWN", "UNIT_PET", "PLAYER_REGEN_ENABLED",
 }) do
     pcall(updater.RegisterEvent, updater, e)
 end
 updater:SetScript("OnEvent", function(_, event, unit)
     if event == "UNIT_POWER_FREQUENT" and unit ~= "player" then return end
+    if event == "PET_BAR_UPDATE" or event == "UNIT_PET" or event == "PLAYER_REGEN_ENABLED" then
+        ns:RefreshPetButtons()
+    end
     for _, fr in pairs(ns.frames) do
         if fr.popup:IsVisible() then ns:UpdatePopupButtons(fr) end
     end
@@ -470,6 +483,10 @@ local function ConfigureButton(b, e, bar)
         if text then
             b:SetAttribute("type", "macro")
             b:SetAttribute("macrotext", text)
+        else
+            -- no slash command for it on this client: press its slot on the pet bar (RefreshPetButtons)
+            b:SetAttribute("type", "pet")
+            b:SetAttribute("action", ns:PetCommandSlot(e))
         end
     end
     b:SetAttribute("fmd-close", bar.closeOnUse and true or nil)
@@ -486,6 +503,21 @@ function ns:RefreshOutfitButtons(fr)
             local info = self.OutfitInfo(e)
             local index = info and info.playerFacingOutfitIndex or nil
             if b:GetAttribute("outfit-index") ~= index then b:SetAttribute("outfit-index", index) end
+        end
+    end
+end
+
+-- Out of combat, point pet command buttons that press a pet bar slot at the command's current slot
+-- (there's none while no pet is out).
+function ns:RefreshPetButtons()
+    if InCombatLockdown() then return end
+    for _, fr in pairs(self.frames) do
+        for _, b in ipairs(fr.buttons) do
+            local e = b.entry
+            if e and e.type == "petcmd" and b:GetAttribute("type") == "pet" then
+                local slot = self:PetCommandSlot(e)
+                if slot and b:GetAttribute("action") ~= slot then b:SetAttribute("action", slot) end
+            end
         end
     end
 end
@@ -584,21 +616,91 @@ end
 
 local keyOwner = CreateFrame("Frame")
 
-function ns:ApplyKeys()
-    if InCombatLockdown() then self.pendingRefresh = true return end
-    ClearOverrideBindings(keyOwner)
-    local used = {}
-    for _, bar in ipairs(self:Bars()) do
-        local fr = bar.key and not used[bar.key] and self.frames[bar.id]
-        if fr then
-            used[bar.key] = true
-            local e, i = self:ButtonEntry(bar)
-            local b = e and e.type ~= "bar" and fr.buttons[i]
-            -- an empty bar, or an inner bar as its button entry: the key opens the popup instead
-            local target = b and b:GetName() or fr.toggle:GetName()
-            SetOverrideBindingClick(keyOwner, false, bar.key, target, "LeftButton")
+-- The binding commands that can press this action button: Blizzard's bars (ACTIONBUTTON2,
+-- MULTIACTIONBAR1BUTTON2, ...) and click bindings, which bar addons use (Bartender4, Dominos, ElvUI, ...).
+local function BindingCommands(f)
+    local cmds, seen = {}, {}
+    local function add(cmd)
+        if type(cmd) == "string" and cmd ~= "" and not seen[cmd] then
+            seen[cmd] = true
+            cmds[#cmds + 1] = cmd
         end
     end
+    add(f.commandName)
+    add(f.bindingAction)
+    if type(f.GetBindingAction) == "function" then
+        local ok, cmd = pcall(f.GetBindingAction, f)
+        if ok then add(cmd) end
+    end
+    local name = f:GetName()
+    local id = f.GetID and f:GetID()
+    if type(f.buttonType) == "string" and id and id > 0 then
+        add(f.buttonType .. id)
+    elseif name and name:match("^ActionButton%d+$") and id and id > 0 then
+        add("ACTIONBUTTON" .. id)
+    end
+    if name then
+        add("CLICK " .. name .. ":LeftButton")
+        add("CLICK " .. name .. ":Keybind")
+        add("CLICK " .. name .. ":HOTKEY")
+    end
+    return cmds
+end
+
+-- The keys bound to the action buttons holding the bar (found by ScanAnchors), as a sorted list.
+local function OpenKeys(fr)
+    local set, list = {}, {}
+    for _, f in ipairs(fr.holders or {}) do
+        local ok, cmds = pcall(BindingCommands, f)
+        if ok then
+            for _, cmd in ipairs(cmds) do
+                for _, key in ipairs({ GetBindingKey(cmd) }) do
+                    if type(key) == "string" and not set[key] then
+                        set[key] = true
+                        list[#list + 1] = key
+                    end
+                end
+            end
+        end
+    end
+    table.sort(list)
+    return list
+end
+
+local appliedKeys -- what ApplyKeys last bound, so it only rebinds when something changed
+
+function ns:ApplyKeys()
+    if InCombatLockdown() then self.pendingRefresh = true return end
+    local binds, sig = {}, {}
+    local used = {}
+    for _, bar in ipairs(self:Bars()) do
+        local fr = self.frames[bar.id]
+        if fr then
+            local e, i = self:ButtonEntry(bar)
+            local b = e and e.type ~= "bar" and fr.buttons[i]
+            local first = b and b:GetName() or nil
+
+            -- while the popup is open, the action button's own keys use the gold-framed entry
+            local keys = first and OpenKeys(fr) or {}
+            local popup = fr.popup
+            popup:SetAttribute("fmd-firstbtn", first)
+            popup:SetAttribute("fmd-nopenkeys", #keys)
+            for k, key in ipairs(keys) do popup:SetAttribute("fmd-openkey" .. k, key) end
+
+            -- the bar's own key; with an empty bar, or an inner bar as its button entry, it opens the popup
+            if bar.key and not used[bar.key] then
+                used[bar.key] = true
+                local target = first or fr.toggle:GetName()
+                binds[#binds + 1] = { bar.key, target }
+                sig[#sig + 1] = bar.key .. "=" .. target
+            end
+        end
+    end
+    local signature = table.concat(sig, ";")
+    if signature == appliedKeys then return end -- SetOverrideBinding fires UPDATE_BINDINGS, which calls this again
+    appliedKeys = signature
+    ClearOverrideBindings(keyOwner)
+    for _, bind in ipairs(binds) do SetOverrideBindingClick(keyOwner, false, bind[1], bind[2], "LeftButton") end
 end
 
 function ns:BuildAll()
@@ -780,7 +882,7 @@ end
 -- Walk all frames looking for visible action buttons that hold one of our macros.
 function ns:ScanAnchors()
     if InCombatLockdown() then self.pendingRefresh = true return end
-    local byName, found = {}, {}
+    local byName, found, holders = {}, {}, {}
     for _, bar in ipairs(self:Bars()) do byName[bar.name] = bar end
 
     if next(byName) then
@@ -789,7 +891,11 @@ function ns:ScanAnchors()
                 local slot = GetButtonSlot(f)
                 if slot and GetActionInfo(slot) == "macro" then
                     local bar = byName[GetActionText(slot) or ""]
-                    if bar and not found[bar.id] then found[bar.id] = f end
+                    if bar then
+                        if not found[bar.id] then found[bar.id] = f end
+                        holders[bar.id] = holders[bar.id] or {}
+                        tinsert(holders[bar.id], f) -- all of them, for their keys (ApplyKeys)
+                    end
                 end
             end
         end
@@ -807,8 +913,11 @@ function ns:ScanAnchors()
 
     for _, bar in ipairs(self:Bars()) do
         self:ApplyAnchor(bar, found[bar.id])
+        local fr = self.frames[bar.id]
+        if fr then fr.holders = holders[bar.id] end
     end
     self:LinkNested() -- after the anchors: bars only inside other bars take the size of the button they open from
+    self:ApplyKeys() -- the keys of the action buttons holding each bar
     self:RefreshConfig()
 end
 

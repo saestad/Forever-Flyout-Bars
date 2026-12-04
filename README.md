@@ -113,13 +113,14 @@ Transmog outfits:
 - An outfit this character doesn't have (looked up by name on other characters) is greyed out.
 
 Keys:
+- The key of the action button that holds a bar opens its popup. Pressing it again while the popup is open uses the gold-framed entry, so a double press uses it. Clicking the action button again still closes the popup.
 - **Key** (under *Action button*): click it and press a key, with Shift, Ctrl or Alt if you like. Pressing that key uses the bar's gold-framed entry (the first one, unless you ctrl-clicked another), whether the popup is open or not, also in combat. Clicking the action button still opens the popup. Right-click **Key** to remove it.
 - While Flyout Bars is loaded, the key does this instead of what it's bound to in the game's Key Bindings, which stay as they are. A key belongs to one bar: giving it to another bar takes it from the first.
 - **Number keys** (under *Popup*): while the popup is open, 1-9 and 0 use its first ten buttons, and each button shows its number. Closing the popup gives the keys back to your action bars.
 
 Pet actions:
 - Drag a pet spell or command from the pet bar or the pet tab of the spellbook, or type its name (for example *Growl*, *Attack* or *Passive*).
-- Pet commands are Attack, Follow, Stay, Move To, Assist, Defensive and Passive. They work for whichever pet is out, also in combat. The pet's current command and mode are highlighted, as on the pet bar, and the buttons are greyed out while you have no pet.
+- Pet commands are Attack, Follow, Stay, Move To, Assist, Defensive, Passive and Aggressive. They work for whichever pet is out, also in combat. The pet's current command and mode are highlighted, as on the pet bar, and the buttons are greyed out while you have no pet.
 - Pet spells are cast by name, like `/cast` in a macro, so they work for every pet that has a spell of that name.
 
 Bars inside bars:

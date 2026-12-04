@@ -299,6 +299,9 @@ local PET_COMMANDS = {
     { cmd = "passive", token = "PET_MODE_PASSIVE", name = "Passive", slash = "/petpassive",
       texture = "PET_PASSIVE_TEXTURE", icon = "Interface\\Icons\\Ability_Seal",
       text = "Your pet doesn't attack anything by itself." },
+    { cmd = "aggressive", token = "PET_MODE_AGGRESSIVE", name = "Aggressive", slash = "/petaggressive",
+      texture = "PET_AGGRESSIVE_TEXTURE", icon = "Interface\\Icons\\Ability_Racial_BloodRage",
+      text = "Your pet attacks any enemy near it." },
 }
 
 local function PetCommand(cmd)
@@ -319,16 +322,19 @@ local function PetCommandIcon(c)
     return icon
 end
 
--- Whether a slash command exists on this client (for /petdefensiveassist, which older clients lack).
+-- Whether a slash command exists on this client (not every client has every pet command). The pet
+-- commands are secure commands (SecureCmdList); other addons' and most of Blizzard's are in SlashCmdList.
 local slashExists = {}
 local function SlashExists(slash)
     if slashExists[slash] == nil then
         slashExists[slash] = false
-        for key in pairs(SlashCmdList or {}) do
-            for i = 1, 9 do
-                local s = _G["SLASH_" .. key .. i]
-                if type(s) ~= "string" then break end
-                if s:lower() == slash then slashExists[slash] = true end
+        for _, list in ipairs({ SecureCmdList or {}, SlashCmdList or {} }) do
+            for key in pairs(list) do
+                for i = 1, 9 do
+                    local s = _G["SLASH_" .. key .. i]
+                    if type(s) ~= "string" then break end
+                    if s:lower() == slash then slashExists[slash] = true end
+                end
             end
         end
     end
@@ -358,12 +364,19 @@ local function PetBarSlot(c)
     end
 end
 
--- The slash command a popup button runs for this entry.
+-- The slash command a popup button runs for this entry, or nil if this client has none for it
+-- (then the button presses the command's slot on the pet bar, see PetCommandSlot).
 function ns:PetCommandMacro(e)
     local c = PetCommand(e.cmd)
     if not c then return end
-    if c.fallbackSlash and not SlashExists(c.slash) then return c.fallbackSlash end
-    return c.slash
+    if SlashExists(c.slash) then return c.slash end
+    if c.fallbackSlash and SlashExists(c.fallbackSlash) then return c.fallbackSlash end
+end
+
+-- The pet bar slot with this command, or nil (no pet out, or the pet has no such command).
+function ns:PetCommandSlot(e)
+    local c = PetCommand(e.cmd)
+    return c and (PetBarSlot(c))
 end
 
 -- Whether the pet is doing this command or in this mode (highlighted like on the pet bar).
@@ -405,6 +418,7 @@ function ns:PetActionEntry(spellID)
     if c then return { type = "petcmd", cmd = c.cmd } end
     if cursorName then return { type = "spell", id = spellID } end
     if type(picked) == "number" and picked > 4 and GetSpellName(picked) then return { type = "spell", id = picked } end
+    return nil, name -- (for the error message: what the game calls it)
 end
 
 local infoDepth = 0 -- bars in bars: guards against a loop of bars (AddEntry refuses those anyway)
@@ -568,9 +582,10 @@ function ns:EntryFromCursor()
         if entry then return entry end
     elseif kind == "petaction" then
         -- from the pet bar or the pet spellbook: "petaction", spellID (none for pet commands), spellbook index
-        local entry = self:PetActionEntry(a)
+        local entry, gameName = self:PetActionEntry(a)
         if entry then return entry end
-        return nil, "Couldn't tell which pet action that is. Try typing its name."
+        return nil, ("Couldn't tell which pet action that is%s. Try typing its name."):format(
+            type(gameName) == "string" and (" (" .. gameName .. ")") or "")
     end
     return nil, kind and ("Can't add that (" .. tostring(kind) .. ").") or nil
 end
@@ -1374,6 +1389,7 @@ events:RegisterEvent("PLAYER_REGEN_DISABLED")
 for _, e in ipairs({
     "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR",
     "UPDATE_MACROS", "EDIT_MODE_LAYOUTS_UPDATED", "EQUIPMENT_SETS_CHANGED", "TRANSMOG_OUTFITS_CHANGED",
+    "UPDATE_BINDINGS",
 }) do
     pcall(events.RegisterEvent, events, e) -- tolerate events that don't exist on this client
 end
@@ -1417,6 +1433,10 @@ events:SetScript("OnEvent", function(self, event, arg1)
         ns:RebuildOutfitBars()
         ns:SyncAllMacros()
         ns:RefreshConfig()
+    elseif event == "UPDATE_BINDINGS" then
+        -- key bindings changed: the action buttons' keys that use a popup's gold-framed entry while it's open
+        -- (no rescan: our own bindings fire this event too)
+        ns:ApplyKeys()
     elseif event == "PLAYER_REGEN_ENABLED" then
         if ns.firstRun then ns:RunFirstTimeSetup() end
         if ns.pendingRefresh then
