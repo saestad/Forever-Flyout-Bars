@@ -113,7 +113,7 @@ Transmog outfits:
 - An outfit this character doesn't have (looked up by name on other characters) is greyed out.
 
 Keys:
-- The key of the action button that holds a bar opens its popup. Pressing it again while the popup is open uses the gold-framed entry, so a double press uses it. Clicking the action button again still closes the popup.
+- The key of the action button that holds a bar uses its gold-framed entry right away; clicking the action button opens the popup. With **Number keys** checked, the key opens the popup instead, and pressing it again uses the gold-framed entry.
 - **Key** (under *Action button*): click it and press a key, with Shift, Ctrl or Alt if you like. Pressing that key uses the bar's gold-framed entry (the first one, unless you ctrl-clicked another), whether the popup is open or not, also in combat. Clicking the action button still opens the popup. Right-click **Key** to remove it.
 - While Flyout Bars is loaded, the key does this instead of what it's bound to in the game's Key Bindings, which stay as they are. A key belongs to one bar: giving it to another bar takes it from the first.
 - **Number keys** (under *Popup*): while the popup is open, 1-9 and 0 use its buttons, and each button shows its key. Closing the popup gives the keys back to your action bars. A number that already uses the gold-framed entry (the key of the bar's action button, or the bar's own key) is skipped: with the bar on 3, the buttons get 1, 2, 4, 5 and so on.

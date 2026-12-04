@@ -659,6 +659,7 @@ local function OpenKeys(fr)
 end
 
 local appliedKeys -- what ApplyKeys last bound, so it only rebinds when something changed
+local rebinds, rebindWindow = 0, 0
 
 function ns:ApplyKeys()
     if InCombatLockdown() then self.pendingRefresh = true return end
@@ -705,10 +706,28 @@ function ns:ApplyKeys()
                 binds[#binds + 1] = { bar.key, target }
                 sig[#sig + 1] = bar.key .. "=" .. target
             end
+
+            -- Without number keys, the keys of the bar's action button use the gold-framed entry right away;
+            -- clicking the action button still opens the popup. With number keys, the keys open the popup,
+            -- and pressing them again uses the entry (bound while it's open, see ON_SHOW).
+            if first and not bar.numberKeys then
+                for _, key in ipairs(keys) do
+                    if not used[key] then
+                        used[key] = true
+                        binds[#binds + 1] = { key, first }
+                        sig[#sig + 1] = key .. "=" .. first
+                    end
+                end
+            end
         end
     end
     local signature = table.concat(sig, ";")
     if signature == appliedKeys then return end -- SetOverrideBinding fires UPDATE_BINDINGS, which calls this again
+    -- safety net: if the bindings keep changing back and forth, stop for a moment instead of looping
+    local now = GetTime()
+    if now - rebindWindow > 2 then rebindWindow, rebinds = now, 0 end
+    rebinds = rebinds + 1
+    if rebinds > 20 then return end
     appliedKeys = signature
     ClearOverrideBindings(keyOwner)
     for _, bind in ipairs(binds) do SetOverrideBindingClick(keyOwner, false, bind[1], bind[2], "LeftButton") end

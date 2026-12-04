@@ -45,13 +45,17 @@ end
 
 local function SetTooltip(widget, title, ...)
     local lines = { ... }
-    widget:HookScript("OnEnter", function(self)
+    local function show(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(title, 1, 1, 1)
         for _, line in ipairs(lines) do GameTooltip:AddLine(line, nil, nil, nil, true) end
         GameTooltip:Show()
-    end)
-    widget:HookScript("OnLeave", GameTooltip_Hide)
+    end
+    -- a stepper: its - and + buttons show the same tooltip
+    for _, w in ipairs({ widget, widget.minus, widget.plus }) do
+        w:HookScript("OnEnter", show)
+        w:HookScript("OnLeave", GameTooltip_Hide)
+    end
 end
 
 local function CreateEditBox(parent, width, numeric)
@@ -163,6 +167,8 @@ local function CreateCheck(parent, text, onClick)
     c:SetSize(24, 24)
     c.label = CreateLabel(parent, text, "GameFontHighlight")
     c.label:SetPoint("LEFT", c, "RIGHT", 2, 0)
+    -- the label is part of the checkbox: hovering it shows the tooltip, clicking it ticks the box
+    c:SetHitRectInsets(0, -(c.label:GetStringWidth() + 4), 0, 0)
     c:SetScript("OnClick", function(self)
         onClick(self:GetChecked() and true or false)
         ns:RefreshConfig()
@@ -848,10 +854,18 @@ function ns:CreateConfig()
     end
     newBtn:SetScript("OnClick", DoCreate)
     newBox:SetScript("OnEnterPressed", DoCreate)
+    SetTooltip(newBox, "New bar",
+        "Type a name and press Enter (or click Create). The name is also the name of the bar's macro.",
+        "Leave it empty for a bar whose action button shows no name.")
+    SetTooltip(newBtn, "Create",
+        "Creates a new bar with this name, and its macro. Then drag things into its grid, and put the macro on an action bar.")
 
     frame.minimapCheck = CreateCheck(frame, "Minimap button", function(on) ns:SetMinimapShown(on) end)
     frame.minimapCheck:SetPoint("BOTTOMLEFT", 12, 8)
     frame.minimapCheck.label:SetFontObject("GameFontHighlightSmall")
+    frame.minimapCheck:SetHitRectInsets(0, -(frame.minimapCheck.label:GetStringWidth() + 4), 0, 0)
+    SetTooltip(frame.minimapCheck, "Minimap button",
+        "Show the Flyout Bars button on the minimap. It opens this window. The AddOns menu next to the minimap has it too.")
 
     local divider = frame:CreateTexture(nil, "ARTWORK")
     divider:SetColorTexture(1, 1, 1, 0.1)
@@ -882,6 +896,7 @@ function ns:CreateConfig()
     local startBtn = CreateButton(empty, "Create your first bar", 170)
     startBtn:SetPoint("TOP", steps, "BOTTOM", 0, -20)
     startBtn:SetScript("OnClick", function() newBox:SetFocus() end)
+    SetTooltip(startBtn, "Create your first bar", "Takes you to the New bar box at the bottom left: type a name there and press Enter.")
 
     -- header: draggable macro icon + name + status
     local macroBtn = CreateFrame("Button", nil, right)
@@ -917,6 +932,9 @@ function ns:CreateConfig()
     nameBox:SetMaxLetters(ns.MAX_NAME)
     nameBox:SetFontObject("GameFontHighlightLarge")
     frame.nameBox = nameBox
+    SetTooltip(nameBox, "Name",
+        "The bar's name, which is also its macro's name and shows on its action button. Edit it and press Enter (or click Rename).",
+        "Leave it empty for a bar whose action button shows no name.")
     local renameBtn = CreateButton(right, "Rename", 70)
     renameBtn:SetPoint("LEFT", nameBox, "RIGHT", 6, 0)
     local function DoRename()
@@ -1083,7 +1101,12 @@ function ns:CreateConfig()
         local b = CreateSegment(right, d[2], 52)
         if prev then b:SetPoint("LEFT", prev, "RIGHT", 2, 0) else b:SetPoint("TOPLEFT", 60, -158) end
         b:SetScript("OnClick", function() SetOption("direction", d[1]) ns:RefreshConfig() end)
-        SetTooltip(b, "Open " .. d[2]:lower(), (d[1] == "UP" or d[1] == "DOWN") and "Vertical popup." or "Horizontal popup.")
+        SetTooltip(b, "Opens " .. d[2]:lower(),
+            ("The popup opens %s from the action button, as a %s line of buttons (see %s)."):format(
+                d[2]:lower() == "up" and "upward" or d[2]:lower() == "down" and "downward" or ("to the " .. d[2]:lower()),
+                (d[1] == "UP" or d[1] == "DOWN") and "vertical" or "horizontal",
+                (d[1] == "UP" or d[1] == "DOWN") and "Columns" or "Rows"),
+            "A bar inside another bar opens this way from the button it's on.")
         frame.dirButtons[d[1]] = b
         prev = b
     end
@@ -1096,7 +1119,9 @@ function ns:CreateConfig()
 
     frame.closeCheck = CreateCheck(right, "Close after use", function(on) SetOption("closeOnUse", on) end)
     frame.closeCheck:SetPoint("TOPLEFT", -4, -186)
-    SetTooltip(frame.closeCheck, "Close after use", "Hide the popup after you click one of its buttons.")
+    SetTooltip(frame.closeCheck, "Close after use",
+        "Checked: the popup closes after you use one of its buttons.",
+        "Unchecked: it stays open until you click the action button again, press Escape, click somewhere else, or Auto-hide closes it.")
 
     frame.bgCheck = CreateCheck(right, "Background", function(on) SetOption("showBackground", on) end)
     frame.bgCheck:SetPoint("TOPLEFT", 136, -186)
@@ -1107,7 +1132,9 @@ function ns:CreateConfig()
     local hideLabel = CreateLabel(right, "Auto-hide (s)", "GameFontHighlight")
     hideLabel:SetPoint("RIGHT", frame.hideBox.minus, "LEFT", -8, 0)
     SetTooltip(frame.hideBox, "Auto-hide",
-        "Seconds the mouse can be away from the popup before it closes.", "0 = stay open until toggled.")
+        "Seconds the mouse can be away from the popup before it closes.",
+        "0 = stay open until you click the action button again, press Escape or click somewhere else.",
+        "While this window is open, popups don't auto-hide, so you can adjust them.")
 
     frame.charCheck = CreateCheck(right, "Character only", function(on)
         local bar = SelectedBar()
@@ -1121,15 +1148,15 @@ function ns:CreateConfig()
     end)
     frame.numCheck:SetPoint("TOPLEFT", 136, -212)
     SetTooltip(frame.numCheck, "Number keys",
-        "While the popup is open, 1-9 and 0 use its buttons, instead of what they do on your action bars. Each button shows its key.",
-        "A number that already uses the gold-framed entry (the key of the bar's action button) is skipped: with the bar on 3, the buttons get 1, 2, 4, 5 and so on.",
-        "Works in combat. Closing the popup gives the keys back.")
+        "Unchecked: the key of the bar's action button uses the gold-framed entry right away. Clicking the action button opens the popup.",
+        "Checked: the key opens the popup, and pressing it again uses the gold-framed entry. While the popup is open, 1-9 and 0 use its buttons instead of what they do on your action bars, and each button shows its key.",
+        "A number that's the action button's key is skipped: with the bar on 3, the buttons get 1, 2, 4, 5 and so on. Works in combat. Closing the popup gives the keys back.")
 
     frame.linesBox = CreateStepper(right, 1, 12, function(v) SetOption("lines", v) end)
     frame.linesBox:SetPoint("TOPRIGHT", -26, -213)
     frame.linesLabel = CreateLabel(right, "Columns", "GameFontHighlight")
     frame.linesLabel:SetPoint("RIGHT", frame.linesBox.minus, "LEFT", -8, 0)
-    frame.linesBox:HookScript("OnEnter", function(self)
+    local function LinesTooltip(self)
         local bar = SelectedBar()
         local horizontal = bar and (bar.direction == "LEFT" or bar.direction == "RIGHT")
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1139,11 +1166,14 @@ function ns:CreateConfig()
             bar and bar.direction:lower() or "outward"), nil, nil, nil, true)
         GameTooltip:AddLine("1 = a single line.", nil, nil, nil, true)
         GameTooltip:Show()
-    end)
-    frame.linesBox:HookScript("OnLeave", GameTooltip_Hide)
-    SetTooltip(frame.charCheck, "Character-specific macro",
-        "Checked: the macro goes in this character's macros.",
-        "Unchecked: it goes in the account-wide (General) macros.",
+    end
+    for _, w in ipairs({ frame.linesBox, frame.linesBox.minus, frame.linesBox.plus }) do
+        w:HookScript("OnEnter", LinesTooltip)
+        w:HookScript("OnLeave", GameTooltip_Hide)
+    end
+    SetTooltip(frame.charCheck, "Character only",
+        "Checked: the bar is only on this character, and its macro goes in this character's macros.",
+        "Unchecked: the bar is on all your characters, and its macro goes in the account-wide (General) macros.",
         "Switching keeps the macro on the same action bar slots.")
 
     -- contents section
@@ -1201,6 +1231,15 @@ function ns:CreateConfig()
     local addMacro = CreateButton(right, "Macro", 52)
     addMacro:SetPoint("LEFT", addItem, "RIGHT", 4, 0)
     addMacro:SetScript("OnClick", Adder("macro"))
+    SetTooltip(addSpell, "Add spell",
+        "Adds the spell, pet spell or pet command named in the box (or its spell ID, or a shift-clicked link).",
+        "You can also drag spells in from the spellbook, the pet bar or the mount journal.")
+    SetTooltip(addItem, "Add item",
+        "Adds the item or toy named in the box (or its item ID, or a shift-clicked link). The game only knows the names of items it has seen, so the ID or a link works best.",
+        "You can also drag items in from your bags, the character window or the toy box.")
+    SetTooltip(addMacro, "Add macro",
+        "Adds your macro with this name, or the bar with this name (a bar inside this bar).",
+        "You can also drag macros in from the macro window, and bars from the bar list on the left.")
     local addGear = CreateButton(right, "Outfits", 66)
     addGear:SetPoint("LEFT", addMacro, "RIGHT", 4, 0)
     addGear:SetScript("OnClick", function(self) OpenGearMenu(self) end)
@@ -1247,6 +1286,7 @@ function ns:CreateConfig()
         local bar = SelectedBar()
         if bar then StaticPopup_Show("FMD_DELETE_BAR", ns:BarLabel(bar), nil, bar.id) end
     end)
+    SetTooltip(delete, "Delete", "Deletes this bar and its macro, after asking. Bars that held it lose it.")
     frame.editButtons = { renameBtn, well, iconBtn, iconReset, addSpell, addItem, addMacro, addGear, pickup, preview, dup, delete, newBtn }
 
     -- cursor highlight for the grid
