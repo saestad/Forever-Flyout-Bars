@@ -32,7 +32,7 @@ local GRID = {
 
 local ACTION_ATTRIBUTES = { "type", "spell", "item", "toy", "macro", "macrotext", "equipmentset", "outfit-index", "action" }
 
--- Number keys for a popup's first ten buttons (bar.numberKeys)
+-- Number keys for a popup's buttons (bar.numberKeys), in this order, skipping taken ones (ApplyKeys)
 local NUMBER_KEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" }
 
 -- Runs in the restricted environment when the macro does /click FMDToggleN.
@@ -578,18 +578,9 @@ function ns:BuildBar(bar)
     popup.bg:SetShown(showBg)
     for _, t in ipairs(popup.edges) do t:SetShown(showBg) end
 
-    local numKeys = bar.numberKeys and math.min(n, #NUMBER_KEYS) or 0
-    popup:SetAttribute("fmd-numkeys", numKeys)
     for i, entry in ipairs(bar.entries) do
         local b = fr.buttons[i] or self:CreatePopupButton(fr, i)
         ConfigureButton(b, entry, bar)
-        if i <= numKeys then
-            popup:SetAttribute("fmd-numkey" .. i, NUMBER_KEYS[i])
-            popup:SetAttribute("fmd-numbtn" .. i, b:GetName())
-            b.hotkey:SetText(NUMBER_KEYS[i])
-        else
-            b.hotkey:SetText("")
-        end
         b:Show()
     end
     for i = n + 1, #fr.buttons do
@@ -676,8 +667,8 @@ function ns:ApplyKeys()
     for _, bar in ipairs(self:Bars()) do
         local fr = self.frames[bar.id]
         if fr then
-            local e, i = self:ButtonEntry(bar)
-            local b = e and e.type ~= "bar" and fr.buttons[i]
+            local e, index = self:ButtonEntry(bar)
+            local b = e and e.type ~= "bar" and fr.buttons[index]
             local first = b and b:GetName() or nil
 
             -- while the popup is open, the action button's own keys use the gold-framed entry
@@ -686,6 +677,26 @@ function ns:ApplyKeys()
             popup:SetAttribute("fmd-firstbtn", first)
             popup:SetAttribute("fmd-nopenkeys", #keys)
             for k, key in ipairs(keys) do popup:SetAttribute("fmd-openkey" .. k, key) end
+
+            -- number keys, skipping the keys that already use the gold-framed entry: with the bar on the
+            -- action button bound to 3, the buttons get 1, 2, 4, 5, ... so every button keeps a key
+            local taken = {}
+            for _, key in ipairs(keys) do taken[key] = true end
+            if bar.key then taken[bar.key] = true end
+            local numKeys, k = 0, 1
+            if bar.numberKeys then
+                for i = 1, #bar.entries do
+                    while NUMBER_KEYS[k] and taken[NUMBER_KEYS[k]] do k = k + 1 end
+                    local key, button = NUMBER_KEYS[k], fr.buttons[i]
+                    if not (key and button) then break end
+                    popup:SetAttribute("fmd-numkey" .. i, key)
+                    popup:SetAttribute("fmd-numbtn" .. i, button:GetName())
+                    button.hotkey:SetText(key)
+                    numKeys, k = i, k + 1
+                end
+            end
+            popup:SetAttribute("fmd-numkeys", numKeys)
+            for i = numKeys + 1, #fr.buttons do fr.buttons[i].hotkey:SetText("") end
 
             -- the bar's own key; with an empty bar, or an inner bar as its button entry, it opens the popup
             if bar.key and not used[bar.key] then

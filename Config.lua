@@ -1121,7 +1121,8 @@ function ns:CreateConfig()
     end)
     frame.numCheck:SetPoint("TOPLEFT", 136, -212)
     SetTooltip(frame.numCheck, "Number keys",
-        "While the popup is open, 1-9 and 0 use its first ten buttons, instead of what they do on your action bars. Each button shows its number.",
+        "While the popup is open, 1-9 and 0 use its buttons, instead of what they do on your action bars. Each button shows its key.",
+        "A number that already uses the gold-framed entry (the key of the bar's action button) is skipped: with the bar on 3, the buttons get 1, 2, 4, 5 and so on.",
         "Works in combat. Closing the popup gives the keys back.")
 
     frame.linesBox = CreateStepper(right, 1, 12, function(v) SetOption("lines", v) end)

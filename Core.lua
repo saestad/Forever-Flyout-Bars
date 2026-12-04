@@ -22,7 +22,7 @@ local DEFAULTS = {
     autoHide = 3, -- seconds the mouse may be away before the popup closes; 0 = never
     perCharacter = false, -- create the macro under the character's macros instead of the account-wide ones
     showBackground = true, -- dark backdrop and border behind the popup's buttons
-    numberKeys = false, -- while the popup is open, 1-9 and 0 use its first ten buttons
+    numberKeys = false, -- while the popup is open, 1-9 and 0 use its buttons (see ApplyKeys)
 }
 ns.DEFAULTS = DEFAULTS
 
