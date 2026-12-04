@@ -686,8 +686,13 @@ function ns:ApplyKeys()
             local list = self:PopupKeys()
             local numKeys, k = 0, 1
             if bar.numberKeys then
+                local goldIndex = first and index
                 for i = 1, #bar.entries do
-                    while list[k] and taken[list[k]] do k = k + 1 end
+                    -- the gold-framed button keeps its own key when that's the action button's key anyway
+                    -- (third entry gold-framed, bar on the action button bound to 3: it stays 3)
+                    if i ~= goldIndex then
+                        while list[k] and taken[list[k]] do k = k + 1 end
+                    end
                     local key, button = list[k], fr.buttons[i]
                     if not (key and button) then break end
                     popup:SetAttribute("fmd-numkey" .. i, key)
