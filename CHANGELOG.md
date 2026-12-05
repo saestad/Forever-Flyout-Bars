@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.4.0 (in testing)
+## 2.4.0
 
 New:
 - **Pet actions** in popups: drag a pet spell or command from the pet bar or the pet tab of the spellbook, or type its name. The pet commands (Attack, Follow, Stay, Move To, Assist, Defensive, Passive, Aggressive) work in combat and for whichever pet is out. The pet's current command and mode are highlighted, as on the pet bar, and they're greyed out while you have no pet.
