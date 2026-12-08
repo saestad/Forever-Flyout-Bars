@@ -433,6 +433,10 @@ local function CreateSlot(parent, i)
     s.num = s:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     s.num:SetPoint("TOPLEFT", 2, -2)
 
+    -- the popup button's key, with Keys checked (same text as on the popup, see ApplyKeys)
+    s.key = s:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmallGray")
+    s.key:SetPoint("TOPRIGHT", -2, -2)
+
     -- "+" in the first free slot
     s.plus = s:CreateFontString(nil, "OVERLAY", "GameFontDisableLarge")
     s.plus:SetPoint("CENTER")
@@ -1336,8 +1340,11 @@ function ns:RefreshConfig()
 
     local n = #bar.entries
     frame.contentsHeader:SetText(("Contents  |cff808080%d / %d|r"):format(n, self.MAX_ENTRIES))
+    local fr = self.frames[bar.id]
     for i, s in ipairs(frame.slots) do
         local e = bar.entries[i]
+        local popupButton = e and bar.numberKeys and fr and fr.buttons[i]
+        s.key:SetText(popupButton and popupButton.hotkey:GetText() or "")
         if e then
             local _, icon = self:EntryInfo(e)
             s.icon:SetTexture(icon)

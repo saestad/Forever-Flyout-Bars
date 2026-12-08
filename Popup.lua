@@ -735,6 +735,7 @@ function ns:ApplyKeys()
             end
         end
     end
+    if self.RefreshConfig then self:RefreshConfig() end -- the editor's grid shows the same keys
     local signature = table.concat(sig, ";")
     if signature == appliedKeys then return end -- SetOverrideBinding fires UPDATE_BINDINGS, which calls this again
     -- safety net: if the bindings keep changing back and forth, stop for a moment instead of looping
