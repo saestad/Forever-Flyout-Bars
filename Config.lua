@@ -283,7 +283,7 @@ end
 
 local keyMode = false
 local GRID_HINT = "Drag to reorder, right-click to remove, ctrl-click for the icon."
-local KEY_HINT = "Hover a slot and press a key. Same keys for all bars."
+local KEY_HINT = "Hover a slot and press a key. Esc to exit. Same for all bars."
 local MODIFIER_KEYS = {
     LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
     LMETA = true, RMETA = true, UNKNOWN = true,
