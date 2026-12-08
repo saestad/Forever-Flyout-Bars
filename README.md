@@ -2,7 +2,7 @@
 
 # Flyout Bars
 
-**Build your own flyouts.** Put one button on your action bar, click it, and a bar of spells, items, toys, mounts and macros pops out next to it, like the mage portal flyout. Works in combat.
+**Build your own flyouts.** Put one button on your action bar, click it, and a bar of spells, items, toys, mounts, macros, pet actions, equipment sets and transmog outfits pops out next to it, like the mage portal flyout. Works in combat, with keybinds.
 
 <br clear="left">
 
@@ -17,9 +17,11 @@ I've tried several addons like this one, but none felt polished, configurable or
 - **Up to 24 buttons per flyout**, with as many flyouts as you have macro slots
 - **Opens up, down, left or right**, as a single line or a grid with as many columns/rows as you want
 - **Anything you can drag**: spells, pet spells and commands, items, toys, mounts, your own macros, equipment sets and transmog outfits
+- **Keybinds**: the key of the action button holding a flyout uses its first entry, and clicking the button opens the flyout. With **Keys** on, the key opens the flyout instead, and 1-0 (or keys you pick, like in Quick Keybind Mode) use its buttons
+- **Pet actions**: pet spells and commands, with the pet's current command and stance highlighted, as on the pet bar
 - **Your own icon and tooltip** if you want them: give a flyout's button a generic icon and its own tooltip text, or let it show the icon and cooldown of any entry in it
 - **Shows cooldowns and item counts**, and tints buttons when you lack mana or can't use them, like the default bars
-- **Works in combat**: opening the flyout and casting from it are fully supported
+- **Works in combat**: opening the flyout, casting from it and its keybinds are fully supported
 - **Sits next to the action button you clicked** and matches its size, on Blizzard bars, Bartender4 and ElvUI
 - **Closes the way you'd expect**: click the button again, press Escape, or click anywhere else. Optional auto-hide and close-after-use.
 - **Account-wide or per character**: each flyout can be on all your characters or only one
@@ -31,16 +33,17 @@ I've tried several addons like this one, but none felt polished, configurable or
 Type **/fbar** and the editor opens next to Blizzard's macro window.
 
 1. Create a flyout and give it a name.
-2. Drag spells, items, toys, mounts, macros, equipment sets or transmog outfits into its grid. You can also type a name or ID, or pick outfits and equipment sets from the **Outfits** menu.
+2. Drag spells, items, toys, mounts, macros, pet actions, equipment sets or transmog outfits into its grid. You can also type a name or ID, or pick outfits and equipment sets from the **Outfits** menu.
 3. Drag the flyout's icon onto your action bar.
 
-While the editor is open, your flyouts stay open, so you can see every change on your action bar as you make it. Drag to reorder, right-click to remove. The first entry sets the button's icon and cooldown, unless you ctrl-click another entry to use that one, or give the flyout an icon of its own.
+While the editor is open, your flyouts stay open, so you can see every change on your action bar as you make it. Drag to reorder, right-click to remove. The first entry sets the button's icon and cooldown, unless you ctrl-click another entry to use that one, or give the flyout an icon of its own. Hover any option in the editor to see what it does.
 
 The editor makes room for the spellbook and professions windows, so you can drag spells straight across.
 
 Good to know:
 - Flyouts can only be edited outside combat, a Blizzard restriction. Using them works in combat.
 - Each flyout uses one macro slot. The addon writes that macro's text, so set the button's icon and tooltip in the editor instead of editing the macro.
+- Keybinds don't change your Key Bindings settings. The flyout borrows the action button's key while it needs it.
 - **Upgrading from Forever Macro Dropdown?** This is the same addon under its new name. Your existing bars and macros carry over.
 
 The rest of this page is the full reference: every option, command and limit.
@@ -90,10 +93,10 @@ How the two windows go together:
 ## Use
 
 1. Type a name in **New bar** (max 16 characters, which is also the macro name) and click **Create**. This also creates the macro.
-2. Drag spells, items, toys, mounts, macros, equipment sets or transmog outfits into the grid. You can also type a name or ID, or shift-click a link into the box under the grid. Enter adds the first match (spell, then item, macro, equipment set and outfit). The **Spell**, **Item** and **Macro** buttons say which kind you mean. Use them when a name is both a spell and an item, such as Hearthstone. The **Outfits** button lists this character's transmog outfits and equipment sets: click one to add it, or a ticked one to remove it. That's the easiest way to add a set, since a set is often named like a spell (Fishing, say).
+2. Drag spells, items, toys, mounts, macros, pet actions, equipment sets or transmog outfits into the grid. You can also type a name or ID, or shift-click a link into the box under the grid. Enter adds the first match (pet command, spell, then item, macro, equipment set and outfit). The **Spell**, **Item** and **Macro** buttons say which kind you mean. Use them when a name is both a spell and an item, such as Hearthstone. The **Outfits** button lists this character's transmog outfits and equipment sets: click one to add it, or a ticked one to remove it. That's the easiest way to add a set, since a set is often named like a spell (Fishing, say).
 3. Choose where the popup opens: **Up**, **Down**, **Left** or **Right**.
 4. Drag the macro icon (top left of the editor), the bar in the list, or click **Pick Up Macro**, and drop it on an action bar.
-5. Click that action button to open the popup, and click it again to close.
+5. Click that action button to open the popup, and click it again to close. Its key uses the gold-framed entry (see *Keys* below).
 
 Grid:
 - Drag an entry to another slot to reorder.
@@ -114,7 +117,7 @@ Transmog outfits:
 
 Keys:
 - The key of the action button that holds a bar uses its gold-framed entry (the first one, unless you ctrl-clicked another) right away, also in combat; clicking the action button opens the popup. With **Keys** checked, the key opens the popup instead, and pressing it again uses the gold-framed entry. Your Key Bindings settings don't change.
-- **Keys** (under *Popup*): while the popup is open, 1-9 and 0 use its buttons, and each button shows its key. Closing the popup gives the keys back to your action bars. Every button has one key: the gold-framed button shows the action button's own key, and the button that would have had that key gets the gold-framed button's key instead. With the third entry gold-framed and the bar on 2, the buttons show 1, 3, 2, 4 and so on.
+- **Keys** (under *Popup*): while the popup is open, 1-9 and 0 use its buttons, and each button shows its key, also in the editor's grid. Closing the popup gives the keys back to your action bars. Every button has one key: the gold-framed button shows the action button's own key, and the button that would have had that key gets the gold-framed button's key instead. With the third entry gold-framed and the bar on 2, the buttons show 1, 3, 2, 4 and so on.
 - **Set...** next to it changes the keys, as in Blizzard's Quick Keybind Mode: hover a slot in Contents and press a key (with Shift, Ctrl or Alt if you like, or mouse buttons 3-5). Backspace or right-click takes a slot's key away. Escape or **Done** finishes. The keys are the same for all bars. Right-clicking **Set...** goes back to 1-9 and 0.
 
 Pet actions:
@@ -144,6 +147,7 @@ Options per bar:
 - **Close after use**: hides the popup after you click one of its buttons.
 - **Background**: dark backdrop and border behind the popup.
 - **Auto-hide**: closes the popup after the mouse has been away from it for N seconds (0 = off).
+- **Keys**: the action button's key opens the popup, and your popup keys use its buttons (see *Keys* above).
 - **Character only**: the bar belongs to this character. It only shows up and works here, and its macro goes in the character's macros instead of the General (account-wide) ones. Switching moves an existing macro and keeps it on the same action bar slots. A character-only bar from before 2.3.0 is claimed by the character that has its macro.
 
 Managing bars:
@@ -156,7 +160,7 @@ Managing bars:
 
 While the editor is open, popups stay open: clicks elsewhere in the UI (the editor, spellbook, bags) don't close them and auto-hide is paused. Open the popup from its action button (or with **Show Popup**), then add, remove and reorder entries or change direction, columns/rows, spacing and background, and the popup updates in place. Clicking the macro again, Escape, and clicking the game world still close it. When the editor closes, auto-hide resumes.
 
-Popup buttons show cooldowns, item counts, and are tinted like the default action bars: blue when you lack mana/power, grey when unusable. The equipment set and transmog outfit you're wearing are highlighted.
+Popup buttons show cooldowns, item counts, and are tinted like the default action bars: blue when you lack mana/power, grey when unusable. The equipment set and transmog outfit you're wearing, and your pet's current command and mode, are highlighted.
 
 Closing the popup:
 - Click the macro again.
@@ -186,12 +190,15 @@ On login a single chat line shows the version and the two main commands. Turn it
 - Bar names are macro names: at most 16 characters, unique, and not the name of a macro you made yourself.
 - Each bar uses one macro slot. Blizzard allows 120 general (account-wide) and 18 character-specific macros. If they're full, the addon says so and you need to delete a macro first.
 - Items can be added by name only if the game has seen them this session. Otherwise drag the item in, shift-click its link, or use its item ID.
-- Bars can't be created or changed in combat. Popups still open, close and cast in combat.
+- Bars can't be created or changed in combat. Popups still open, close and cast in combat, and their keys work.
+- Keys can't be set or moved in combat. If you change a key binding or move a bar's macro in combat, its keys follow when combat ends.
 
 ## Troubleshooting
 
 - **The addon isn't in the AddOns list, or is marked out of date.** Check the folder is named exactly `Flyout-Bars`. After a game patch, update the `## Interface:` number (see Install).
 - **The popup opens in the middle of the screen.** The macro isn't on a visible action button, or the addon hasn't noticed yet. Put the macro on a bar and run `/fbar scan`.
+- **The action button's key does what it did before, instead of using the bar.** Run `/fbar scan`. With a bar addon, the key needs to be bound to that action button (Blizzard's Key Bindings or the bar addon's own keybind mode, which use click bindings).
+- **A pet command button is greyed out.** You have no pet out, or it's dead.
 - **The bar list shows a red icon.** That character doesn't have the macro yet (for example a character-only bar on a new character). Drag the macro icon onto an action bar to create it.
 - **"A macro named X exists but wasn't made by this addon."** You have your own macro with that name. Rename the bar or your macro.
 - **I edited the macro text and my changes disappeared.** The addon writes the macro text and puts it back. For your own icon or tooltip, use **Action button** in the editor. Put custom macros in the popup as macro entries.
@@ -216,6 +223,8 @@ On the very first login after installing (no saved bars at all), the bar editor 
 - The icon search has no list of icon file names (the game doesn't provide one), so it searches the names of things that have an icon: the bar's entries, the spellbook (`C_SpellBook`), equipped gear, bags (`C_Container`), macros, equipment sets, outfits, toys (`C_ToyBox`, following the Toy Box's filters) and mounts (`C_MountJournal`, collected ones only: the full list has unreleased mounts whose icons are missing). After those, it searches every spell: spell names and icons are in the game files, so `C_Spell.GetSpellName` and `GetSpellTexture` work for any spell ID without the server. The first time the search opens, IDs 1 to 1,600,000 are read over a few seconds (about 8 ms per frame, paused in combat) and kept for the session, one row per icon with up to six names. Internal spells (DNT, DND, zz…) are skipped. Only spells whose icon is in Blizzard's icon picker list (`GetMacroIcons` and friends) are kept: spells from unreleased content can point at icon files that were never shipped, which show as green squares, and loading such a file gives no error to check. Icons are listed once, but every name they were found under is searched. A typed number also gives that spell's, item's and icon file's icon, and an icon file name gives that file (`GetFileIDFromPath`).
 - A bar's own tooltip comes from a post-hook on `GameTooltip:SetAction`, which Blizzard's and LibActionButton's action buttons use to show their tooltips. It only changes the tooltip of buttons that hold one of the addon's macros, and only when that bar has its own tooltip or icon.
 - Masque support (`Masque.lua`) loads only when `LibStub("Masque", true)` finds Masque. Each bar is a sub-group of a "Flyout Bars" group, with a static ID so renaming the bar keeps its skin settings. Buttons are added with `AddButton(button, regions, "Action", true)`: Strict, so Masque only touches the icon, cooldown, count, highlight, pushed and checked textures, and an empty texture the addon makes for the skin's border ("Normal"). Masque re-crops the icon, so turning skinning off for a group puts the addon's own look back (`ns:ApplyDefaultLook`). Buttons are re-skinned when their size changes.
+- Keys: when the anchors are scanned, the addon reads the keys bound to every action button holding a bar (`GetBindingKey` for its binding command: `ACTIONBUTTON<n>`, `MULTIACTIONBAR<n>BUTTON<n>`, or `CLICK <button>:LeftButton` for bar addons). Without **Keys**, those keys get override bindings (`SetOverrideBindingClick`) to the gold-framed popup button, so they don't change the player's Key Bindings. With **Keys**, the popup's secure `_onshow` binds the popup keys and the action button's keys with `SetBindingClick` while it's open, and `_onhide` clears them, so this works in combat. Bindings are only rebuilt when they change, since setting them fires `UPDATE_BINDINGS`. The popup key list is saved account-wide (`popupKeys`, one key or `false` per button).
+- Pet commands are `/petattack`, `/petfollow` and so on, as `macrotext`, so they work for whichever pet is out. If the client has no slash command for one, the button presses its pet bar slot (`type = "pet"`). Pet spells are cast by name.
 - While the editor is open, each popup has an `fmd-editing` attribute set. The secure toggle then skips registering auto-hide, and auto-hide on an already open popup is cancelled with `SecureHandlerExecute`. It is re-armed when the editor closes.
 - Opening the editor loads `Blizzard_MacroUI` if needed and shows `MacroFrame` with `ShowUIPanel`. The editor attaches by hooking `MacroFrame`'s `OnShow`/`OnHide`. It is not itself a managed UI panel (that taints the panel layout code); instead it post-hooks `ShowUIPanel`, `HideUIPanel` and `UpdateUIPanelPositions` and anchors to the right-most window from `GetUIPanel("left"/"center"/"right"/"doublewide")`. It doesn't change the macro window itself, apart from adding a small button to its title bar.
 
@@ -224,7 +233,7 @@ On the very first login after installing (no saved bars at all), the bar editor 
 | File | Purpose |
 | --- | --- |
 | `Core.lua` | Saved data, bar/entry management, macro creation, events, slash commands |
-| `Popup.lua` | Secure toggle and popup frames, anchoring to action buttons |
+| `Popup.lua` | Secure toggle and popup frames, anchoring to action buttons, keys |
 | `Masque.lua` | Optional Masque skinning of the popup buttons (only runs when Masque is installed) |
 | `IconSearch.lua` | Collects named icons (spellbook, gear, bags, macros, toys, mounts) for the icon search |
 | `Config.lua` | The bar editor window, docking to the macro window |
