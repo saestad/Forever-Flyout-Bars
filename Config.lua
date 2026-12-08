@@ -276,9 +276,68 @@ local function SlotUnderMouse()
     end
 end
 
+---------------------------------------------------------------------------
+-- Key mode (Set... next to Keys): hover a grid slot and press a key, and that popup button gets the key,
+-- as in Blizzard's Quick Keybind Mode. The keys are the same for all bars (ns:SetPopupKey).
+---------------------------------------------------------------------------
+
+local keyMode = false
+local GRID_HINT = "Drag to reorder, right-click to remove, ctrl-click for the icon."
+local KEY_HINT = "Hover a slot and press a key. Same keys for all bars."
+local MODIFIER_KEYS = {
+    LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
+    LMETA = true, RMETA = true, UNKNOWN = true,
+}
+local MOUSE_KEYS = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
+
+-- "Q" with Shift held: "SHIFT-Q" (in the order key bindings use)
+local function WithModifiers(key)
+    local prefix = ""
+    if IsAltKeyDown() then prefix = prefix .. "ALT-" end
+    if IsControlKeyDown() then prefix = prefix .. "CTRL-" end
+    if IsShiftKeyDown() then prefix = prefix .. "SHIFT-" end
+    if IsMetaKeyDown and IsMetaKeyDown() then prefix = prefix .. "META-" end
+    return prefix .. key
+end
+
+local function SetKeyMode(on)
+    keyMode = on and not InCombatLockdown() and true or false
+    if frame then
+        frame.keyCatcher:EnableKeyboard(keyMode)
+        frame.keysBtn:SetText(keyMode and "Done" or "Set...")
+    end
+    ns:RefreshConfig()
+end
+
+local function SetSlotKey(slot, key)
+    ns:SetPopupKey(slot.index, key)
+    if slot:IsMouseOver() then slot:GetScript("OnEnter")(slot) end -- show the new key
+end
+
+-- Keys pass through unless the mouse is over a slot (so you can still move); Escape ends key mode.
+local function KeyCatcher_OnKeyDown(self, key)
+    if InCombatLockdown() then return end
+    if key == "ESCAPE" then
+        self:SetPropagateKeyboardInput(false)
+        SetKeyMode(false)
+        return
+    end
+    local slot = SlotUnderMouse()
+    if not slot or MODIFIER_KEYS[key] then
+        self:SetPropagateKeyboardInput(true)
+        return
+    end
+    self:SetPropagateKeyboardInput(false)
+    if key == "BACKSPACE" or key == "DELETE" then
+        SetSlotKey(slot, nil)
+    else
+        SetSlotKey(slot, WithModifiers(key))
+    end
+end
+
 local function StartSlotDrag(slot)
     local bar = SelectedBar()
-    if not bar or not bar.entries[slot.index] or InCombatLockdown() then return end
+    if keyMode or not bar or not bar.entries[slot.index] or InCombatLockdown() then return end
     if not ghost then
         ghost = CreateFrame("Frame", nil, UIParent)
         ghost:SetFrameStrata("TOOLTIP")
@@ -460,7 +519,14 @@ local function CreateSlot(parent, i)
     s:SetScript("OnReceiveDrag", function(self) ns:ConfigDrop(self.index) end)
     s:SetScript("OnDragStart", StartSlotDrag)
     s:SetScript("OnDragStop", StopSlotDrag)
+    s:SetScript("OnMouseDown", function(self, button)
+        if keyMode and MOUSE_KEYS[button] then SetSlotKey(self, WithModifiers(MOUSE_KEYS[button])) end
+    end)
     s:SetScript("OnClick", function(self, button)
+        if keyMode then
+            if button == "RightButton" then SetSlotKey(self, nil) end
+            return
+        end
         if GetCursorInfo() then
             ns:ConfigDrop(self.index)
             return
@@ -479,6 +545,14 @@ local function CreateSlot(parent, i)
         local bar = SelectedBar()
         local e = bar and bar.entries[self.index]
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if keyMode then
+            local key = ns:PopupKeys()[self.index]
+            local name = key and (GetBindingText and GetBindingText(key) or key) or "no key"
+            GameTooltip:SetText(("Button %d: %s"):format(self.index, name), 1, 1, 1)
+            GameTooltip:AddLine("Press a key to set it. Right-click: no key.", nil, nil, nil, true)
+            GameTooltip:Show()
+            return
+        end
         if not e then
             GameTooltip:SetText("Empty slot", 1, 1, 1)
             GameTooltip:AddLine("Drop a spell, item, toy, mount, macro, equipment set, transmog outfit or another bar here.", nil, nil, nil, true)
@@ -1070,20 +1144,26 @@ function ns:CreateConfig()
         "On: the button's key opens the popup, and your keys pick from it.",
         "Off: the button's key uses the gold-framed entry.")
 
-    -- the key list, one for all bars
+    -- key mode for the key list, one for all bars (see SetKeyMode)
     local keysBtn = CreateButton(right, "Set...", 56)
     keysBtn:SetPoint("LEFT", frame.numCheck.label, "RIGHT", 6, 0)
-    keysBtn:SetScript("OnClick", function() StaticPopup_Show("FMD_POPUP_KEYS") end)
-    keysBtn:SetMotionScriptsWhileDisabled(true)
-    keysBtn:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Popup keys", 1, 1, 1)
-        GameTooltip:AddLine(table.concat(ns:PopupKeys(), " "), nil, nil, nil, true)
-        GameTooltip:AddLine("Same for all bars.", nil, nil, nil, true)
-        GameTooltip:Show()
+    keysBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    keysBtn:SetScript("OnClick", function(_, button)
+        if not ns:CheckCombat() then return end
+        if button == "RightButton" then ns:ResetPopupKeys() else SetKeyMode(not keyMode) end
     end)
-    keysBtn:SetScript("OnLeave", GameTooltip_Hide)
+    keysBtn:SetMotionScriptsWhileDisabled(true)
+    SetTooltip(keysBtn, "Set keys", "Hover a slot in Contents and press a key.", "Right-click: back to 1-0.")
     frame.keysBtn = keysBtn
+
+    -- catches keys in key mode (keyboard is only on then)
+    local catcher = CreateFrame("Frame", nil, frame)
+    catcher:EnableKeyboard(false)
+    catcher:SetScript("OnKeyDown", KeyCatcher_OnKeyDown)
+    catcher:RegisterEvent("PLAYER_REGEN_DISABLED")
+    catcher:SetScript("OnEvent", function() if keyMode then SetKeyMode(false) end end)
+    catcher:SetScript("OnHide", function() if keyMode then SetKeyMode(false) end end)
+    frame.keyCatcher = catcher
 
     frame.linesBox = CreateStepper(right, 1, 12, function(v) SetOption("lines", v) end)
     frame.linesBox:SetPoint("TOPRIGHT", -26, -213)
@@ -1106,8 +1186,7 @@ function ns:CreateConfig()
 
     -- contents section
     frame.contentsHeader = CreateHeader(right, "Contents", -246)
-    local hint = CreateLabel(right, "Drag to reorder, right-click to remove, ctrl-click for the icon.",
-        "GameFontDisableSmall")
+    local hint = CreateLabel(right, GRID_HINT, "GameFontDisableSmall")
     hint:SetPoint("TOPLEFT", 0, -264)
     hint:SetPoint("RIGHT", right, "RIGHT")
     hint:SetWordWrap(false) -- a second line would run into the grid
@@ -1215,40 +1294,6 @@ function ns:CreateConfig()
     return frame
 end
 
--- The popup keys (see ns:SetPopupKeys): typed in order, separated by spaces.
-local function PopupKeysBox(dialog)
-    return dialog.editBox or dialog.EditBox or (dialog.GetEditBox and dialog:GetEditBox())
-end
-
-StaticPopupDialogs["FMD_POPUP_KEYS"] = {
-    text = "Keys for popup buttons, in order, separated by spaces.\nBlank: 1 2 3 4 5 6 7 8 9 0",
-    button1 = ACCEPT or OKAY,
-    button2 = CANCEL or NO,
-    hasEditBox = true,
-    editBoxWidth = 260,
-    OnShow = function(self)
-        local box = PopupKeysBox(self)
-        if box then
-            box:SetText(table.concat(ns:PopupKeys(), " "))
-            box:HighlightText()
-            box:SetFocus()
-        end
-    end,
-    OnAccept = function(self)
-        local box = PopupKeysBox(self)
-        if box then ns:SetPopupKeys(box:GetText()) end
-    end,
-    EditBoxOnEnterPressed = function(self)
-        ns:SetPopupKeys(self:GetText())
-        self:GetParent():Hide()
-    end,
-    EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
-    timeout = 0,
-    whileDead = true,
-    hideOnEscape = true,
-    preferredIndex = 3,
-}
-
 StaticPopupDialogs["FMD_DELETE_BAR"] = {
     text = "Delete the popup bar \"%s\" and its macro?",
     button1 = DELETE or YES,
@@ -1341,10 +1386,19 @@ function ns:RefreshConfig()
     local n = #bar.entries
     frame.contentsHeader:SetText(("Contents  |cff808080%d / %d|r"):format(n, self.MAX_ENTRIES))
     local fr = self.frames[bar.id]
+    if keyMode and inCombat then SetKeyMode(false) return end -- (redraws)
+    frame.gridHint:SetText(keyMode and KEY_HINT or GRID_HINT)
+    local keyList = keyMode and self:PopupKeys()
     for i, s in ipairs(frame.slots) do
         local e = bar.entries[i]
-        local popupButton = e and bar.numberKeys and fr and fr.buttons[i]
-        s.key:SetText(popupButton and popupButton.hotkey:GetText() or "")
+        if keyMode then
+            -- each slot's own key from the list, also on empty slots (other bars may have more entries)
+            s.key:SetText(keyList[i] and self.KeyLabel(keyList[i]) or "")
+        else
+            -- what the popup button shows (the gold-framed button may have swapped keys, see ApplyKeys)
+            local popupButton = e and bar.numberKeys and fr and fr.buttons[i]
+            s.key:SetText(popupButton and popupButton.hotkey:GetText() or "")
+        end
         if e then
             local _, icon = self:EntryInfo(e)
             s.icon:SetTexture(icon)
@@ -1353,10 +1407,16 @@ function ns:RefreshConfig()
             s.num:SetText(i)
         else
             s.icon:Hide()
-            s.num:SetText("")
+            s.num:SetText(keyMode and i or "")
         end
-        s.plus:SetShown(i == n + 1)
-        if e and i == buttonIndex and not bar.icon then SetBorderColor(s, 1, 0.82, 0, 1) else SetBorderColor(s, 0, 0, 0, 0) end
+        s.plus:SetShown(i == n + 1 and not keyMode)
+        if keyMode then
+            SetBorderColor(s, 0.4, 0.7, 1, 0.8)
+        elseif e and i == buttonIndex and not bar.icon then
+            SetBorderColor(s, 1, 0.82, 0, 1)
+        else
+            SetBorderColor(s, 0, 0, 0, 0)
+        end
     end
 
     local status, idx = self:BarStatus(bar)

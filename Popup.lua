@@ -692,9 +692,9 @@ function ns:ApplyKeys()
                 local goldIndex = #keys > 0 and index or nil
                 local assigned, given, waiting = {}, {}, {}
                 for i = 1, #bar.entries do
-                    if i ~= goldIndex then
-                        local key = list[i]
-                        if key and not taken[key] then
+                    local key = list[i]
+                    if i ~= goldIndex and key then -- (a button set to no key keeps none)
+                        if not taken[key] then
                             assigned[i], given[key] = key, true
                         else
                             waiting[#waiting + 1] = i
@@ -703,8 +703,8 @@ function ns:ApplyKeys()
                 end
                 local k = 1
                 for _, i in ipairs(waiting) do
-                    while list[k] and (taken[list[k]] or given[list[k]]) do k = k + 1 end
-                    if not list[k] then break end
+                    while k <= #list and (not list[k] or taken[list[k]] or given[list[k]]) do k = k + 1 end
+                    if k > #list then break end
                     assigned[i], given[list[k]] = list[k], true
                 end
                 for i = 1, #bar.entries do

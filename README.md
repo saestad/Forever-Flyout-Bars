@@ -115,7 +115,7 @@ Transmog outfits:
 Keys:
 - The key of the action button that holds a bar uses its gold-framed entry (the first one, unless you ctrl-clicked another) right away, also in combat; clicking the action button opens the popup. With **Keys** checked, the key opens the popup instead, and pressing it again uses the gold-framed entry. Your Key Bindings settings don't change.
 - **Keys** (under *Popup*): while the popup is open, 1-9 and 0 use its buttons, and each button shows its key. Closing the popup gives the keys back to your action bars. Every button has one key: the gold-framed button shows the action button's own key, and the button that would have had that key gets the gold-framed button's key instead. With the third entry gold-framed and the bar on 2, the buttons show 1, 3, 2, 4 and so on.
-- **Set...** next to it changes the keys: type them in order, separated by spaces (for example `Q E R F` or `1 2 SHIFT-1`). The list is the same for all bars. Blank goes back to 1-9 and 0.
+- **Set...** next to it changes the keys, as in Blizzard's Quick Keybind Mode: hover a slot in Contents and press a key (with Shift, Ctrl or Alt if you like, or mouse buttons 3-5). Backspace or right-click takes a slot's key away. Escape or **Done** finishes. The keys are the same for all bars. Right-clicking **Set...** goes back to 1-9 and 0.
 
 Pet actions:
 - Drag a pet spell or command from the pet bar or the pet tab of the spellbook, or type its name (for example *Growl*, *Attack* or *Passive*).
