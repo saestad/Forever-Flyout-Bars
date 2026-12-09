@@ -1395,7 +1395,7 @@ function ns:RefreshConfig()
             -- each slot's own key from the list, also on empty slots (other bars may have more entries)
             s.key:SetText(keyList[i] and self.KeyLabel(keyList[i]) or "")
         else
-            -- what the popup button shows (the gold-framed button may have swapped keys, see ApplyKeys)
+            -- what the popup button shows (the gold-framed button without a key of its own shows the action button's, see ApplyKeys)
             local popupButton = e and bar.numberKeys and fr and fr.buttons[i]
             s.key:SetText(popupButton and popupButton.hotkey:GetText() or "")
         end

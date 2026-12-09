@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.1
+
+Changed:
+- **Keys**: every popup button keeps its own key, the gold-framed one too. With keys 1, 2, 3 and the bar on E, both E and 1 use the gold-framed first entry while the popup is open. If one of the popup keys is E itself, that button keeps E while the popup is open. Before, the gold-framed button had only the action button's key, and the button that would have had that key got another one.
+
 ## 2.4.0
 
 New:
