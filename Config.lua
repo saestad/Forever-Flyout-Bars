@@ -844,6 +844,7 @@ function ns:CreateConfig()
         ns:ApplyDock()
         ns:SetEditMode(true) -- open popups stay open while editing
         ns:RefreshConfig()
+        ns:CheckWhatsNew() -- first open after an update: what changed
     end)
     frame:SetScript("OnHide", function(self)
         StopSlotDrag()

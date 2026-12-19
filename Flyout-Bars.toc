@@ -19,6 +19,7 @@ Masque.lua
 IconSearch.lua
 Config.lua
 Launcher.lua
+ReleaseNotes.lua
 
 
 

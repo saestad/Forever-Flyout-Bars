@@ -1476,6 +1476,7 @@ events:SetScript("OnEvent", function(self, event, arg1)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON then
             ns:InitDB()
+            if ns.InitWhatsNew then ns:InitWhatsNew() end
             self:UnregisterEvent("ADDON_LOADED")
         end
     elseif not ns.db then
@@ -1569,6 +1570,8 @@ SlashCmdList.FOREVERMACRODROPDOWN = function(msg)
     elseif cmd == "minimap" then
         ns:SetMinimapShown(ns.db.minimap.hide)
         ns:Print("Minimap button " .. (ns.db.minimap.hide and "hidden" or "shown") .. ".")
+    elseif cmd == "news" then
+        ns:ShowWhatsNew()
     else
         ns:Print("Commands:")
         print("  /fbar - open or close the bar editor (opens with the macro window)")
@@ -1577,6 +1580,7 @@ SlashCmdList.FOREVERMACRODROPDOWN = function(msg)
         print("  /fbar list - list your bars")
         print("  /fbar scan - re-find which action buttons hold your macros")
         print("  /fbar minimap - show or hide the minimap button")
+        print("  /fbar news - show what's new in this version")
         print("  /fbar settings - open this addon's page in Options > AddOns")
     end
 end

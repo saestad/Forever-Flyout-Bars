@@ -237,15 +237,29 @@ dockLabel:SetPoint("LEFT", dockCheck, "RIGHT", 4, 0)
 dockLabel:SetText("Open the bar editor together with the macro window (/macro), attached to it")
 dockCheck:SetScript("OnClick", function(self) ns:SetDockToMacro(self:GetChecked()) end)
 
+local newsCheck = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+newsCheck:SetSize(26, 26)
+newsCheck:SetPoint("TOPLEFT", dockCheck, "BOTTOMLEFT", 0, -2)
+local newsLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+newsLabel:SetPoint("LEFT", newsCheck, "RIGHT", 4, 0)
+newsLabel:SetText("Show what's new after an update")
+newsCheck:SetScript("OnClick", function(self) ns.db.whatsNew = self:GetChecked() and true or false end)
+
+local newsBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+newsBtn:SetSize(110, 22)
+newsBtn:SetPoint("LEFT", newsLabel, "RIGHT", 12, 0)
+newsBtn:SetText("What's new")
+newsBtn:SetScript("OnClick", function() ns:ShowWhatsNew() end)
+
 local barsHeader = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-barsHeader:SetPoint("TOPLEFT", dockCheck, "BOTTOMLEFT", 4, -20)
+barsHeader:SetPoint("TOPLEFT", newsCheck, "BOTTOMLEFT", 4, -20)
 barsHeader:SetText("Your bars")
 
 -- the list scrolls, so many bars don't push the rest of the page out of the window
 local barsScroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
 barsScroll:SetPoint("TOPLEFT", barsHeader, "BOTTOMLEFT", 0, -8)
 barsScroll:SetPoint("RIGHT", panel, "RIGHT", -44, 0)
-barsScroll:SetHeight(150)
+barsScroll:SetHeight(122)
 local barsChild = CreateFrame("Frame", nil, barsScroll)
 barsChild:SetSize(1, 1)
 barsScroll:SetScrollChild(barsChild)
@@ -271,6 +285,7 @@ cmdText:SetText(table.concat({
     "|cffffd100/fbar list|r  list your bars",
     "|cffffd100/fbar scan|r  re-find which action buttons hold your macros",
     "|cffffd100/fbar minimap|r  show or hide the minimap button",
+    "|cffffd100/fbar news|r  show what's new in this version",
 }, "\n"))
 
 local aboutHeader = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
@@ -302,6 +317,7 @@ function panel:Refresh()
     minimapCheck:SetChecked(not ns.db.minimap.hide)
     loginCheck:SetChecked(ns.db.loginMessage ~= false)
     dockCheck:SetChecked(ns.db.dockToMacro ~= false)
+    newsCheck:SetChecked(ns.db.whatsNew ~= false)
     local lines = {}
     for _, bar in ipairs(ns:Bars()) do
         lines[#lines + 1] = ("|T%s:16:16:0:0:64:64:5:59:5:59|t  %s  |cff808080(%d entries)|r  %s"):format(

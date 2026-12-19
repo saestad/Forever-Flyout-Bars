@@ -5,6 +5,7 @@
 New:
 - **Hide count** (under *Popup*, below *Character only*): hides the number on the bar's action button, such as the size of a stack of water or the reagents a spell needs. The icon and cooldown stay.
 - Ctrl-click **Delete** to delete a bar without the confirmation.
+- **What's new**: the first time you open the editor after an update, a small window lists what changed, once. Turn it off in the settings page (Options > AddOns > Flyout Bars), where the **What's new** button shows it again, as does `/fbar news`.
 
 Changed:
 - Deleting a bar selects the bar above it in the list, instead of the first bar.

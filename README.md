@@ -88,7 +88,9 @@ How the two windows go together:
 - In combat the macro window can't be used, so the editor opens on its own.
 - To always use the editor on its own, turn off "Open the bar editor together with the macro window" in the settings page.
 
-**Settings page** (Options > AddOns > Flyout Bars, or `/fbar settings`; not in combat): an overview of your bars, a button that opens the editor, the minimap button, login message and macro window settings, the slash commands, and a copyable link to this GitHub page.
+**Settings page** (Options > AddOns > Flyout Bars, or `/fbar settings`; not in combat): an overview of your bars, a button that opens the editor, the minimap button, login message, macro window and what's new settings, a **What's new** button, the slash commands, and a copyable link to this GitHub page.
+
+**What's new**: the first time you open the editor after an update, a small window lists what changed, once. Versions with only small fixes show nothing, and if you skipped updates it lists the ones you missed (up to three). Turn it off with "Show what's new after an update" in the settings page; `/fbar news` or the **What's new** button there shows it again.
 
 ## Use
 
@@ -181,6 +183,7 @@ Closing the popup:
 | `/fbar list` | List your bars with entry count, direction, layout and whether the macro is on an action bar |
 | `/fbar scan` | Re-find which action buttons hold your macros (if a popup opens in the wrong place) |
 | `/fbar minimap` | Show or hide the minimap button |
+| `/fbar news` | Show what's new in this version |
 | `/fbar help` | List these commands in chat |
 
 On login a single chat line shows the version and the two main commands. Turn it off in Options > AddOns.
@@ -239,6 +242,7 @@ On the very first login after installing (no saved bars at all), the bar editor 
 | `IconSearch.lua` | Collects named icons (spellbook, gear, bags, macros, toys, mounts) for the icon search |
 | `Config.lua` | The bar editor window, docking to the macro window |
 | `Launcher.lua` | Minimap button, AddOns compartment entry, Options > AddOns page |
+| `ReleaseNotes.lua` | The short "what's new" notes per version and the window that shows them after an update |
 | `Media/Icon.tga` | Addon icon used in game (128×128, 32-bit TGA) |
 | `Media/Icon.png` | Same icon for GitHub |
 | `LICENSE` | MIT license |
