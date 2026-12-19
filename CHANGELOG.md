@@ -13,8 +13,10 @@ Changed:
 - Selecting a bar in the editor selects its macro in the macro window too, switching tabs if needed. After deleting, copying or making a bar, the macro window shows the bar the editor shows.
 
 Fixed:
+- Spells that use a reagent (portals and their runes, say) now show how many times you can cast them on their popup button, as on an action button. Only items showed a count before.
 - Clicking one of the addon's macros in the macro window sometimes didn't select its bar in the editor.
-- The list of bars on the Options > AddOns page ran out of the window with many bars. It scrolls now.
+- The list of bars on the Options > AddOns page ran out of the window with many bars. It scrolls now, and the page fits inside its frame.
+- The version showed as "vv2.4.1" in the editor, on the settings page and in the login message.
 - Character-only bars stopped at 18 macros; characters have 30 macro slots.
 - When the macro slots are full, creating or copying a bar no longer leaves a bar with no macro. The addon says the slots are full and doesn't make the bar. Ticking or unticking **Character only** on a bar that has no macro yet now makes it, and moving a macro between the lists no longer loses it if the other list is full.
 - A spell added at a lower rank (Rank 1, say) now casts that rank, from the popup and from the action button, instead of the highest rank you know. Bars made before this update switch to the right rank once the spellbook has loaded after login.

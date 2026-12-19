@@ -252,14 +252,14 @@ newsBtn:SetText("What's new")
 newsBtn:SetScript("OnClick", function() ns:ShowWhatsNew() end)
 
 local barsHeader = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-barsHeader:SetPoint("TOPLEFT", newsCheck, "BOTTOMLEFT", 4, -20)
+barsHeader:SetPoint("TOPLEFT", newsCheck, "BOTTOMLEFT", 4, -14)
 barsHeader:SetText("Your bars")
 
 -- the list scrolls, so many bars don't push the rest of the page out of the window
 local barsScroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
 barsScroll:SetPoint("TOPLEFT", barsHeader, "BOTTOMLEFT", 0, -8)
 barsScroll:SetPoint("RIGHT", panel, "RIGHT", -44, 0)
-barsScroll:SetHeight(122)
+barsScroll:SetHeight(84) -- four bars; more scroll (a taller list pushes the page out of the window)
 local barsChild = CreateFrame("Frame", nil, barsScroll)
 barsChild:SetSize(1, 1)
 barsScroll:SetScrollChild(barsChild)
@@ -270,7 +270,7 @@ barsText:SetJustifyH("LEFT")
 barsText:SetSpacing(4)
 
 local cmdHeader = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-cmdHeader:SetPoint("TOPLEFT", barsScroll, "BOTTOMLEFT", 0, -20)
+cmdHeader:SetPoint("TOPLEFT", barsScroll, "BOTTOMLEFT", 0, -14)
 cmdHeader:SetText("Slash commands")
 
 local cmdText = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
@@ -289,7 +289,7 @@ cmdText:SetText(table.concat({
 }, "\n"))
 
 local aboutHeader = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-aboutHeader:SetPoint("TOPLEFT", cmdText, "BOTTOMLEFT", 0, -20)
+aboutHeader:SetPoint("TOPLEFT", cmdText, "BOTTOMLEFT", 0, -14)
 aboutHeader:SetText("About")
 
 local aboutText = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")

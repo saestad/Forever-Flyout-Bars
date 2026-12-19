@@ -8,7 +8,8 @@ ns.QUESTION_ICON = 134400 -- INV_Misc_QuestionMark
 ns.ADDON_ICON = "Interface\\AddOns\\" .. ADDON .. "\\Media\\Icon"
 ns.TITLE = "Flyout Bars"
 local GetMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata or function() end
-ns.VERSION = GetMetadata(ADDON, "Version") or ""
+-- the packager fills in the tag name, "v2.5.0"; the "v" is added where the version is shown
+ns.VERSION = ((GetMetadata(ADDON, "Version") or ""):gsub("^[vV]", ""))
 ns.AUTHOR = GetMetadata(ADDON, "Author") or "saestad"
 ns.WEBSITE = GetMetadata(ADDON, "X-Website") or "https://github.com/saestad/Forever-Flyout-Bars"
 ns.MAX_ENTRIES = 24

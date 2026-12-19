@@ -195,8 +195,29 @@ local function UpdateCooldown(b, e)
     end
 end
 
+-- How many times a spell with a reagent (a portal and its runes, say) can be cast, as action buttons show it.
+-- Spells Blizzard flags as consumable show 0 too; for the others a count of 0 can't be told apart from
+-- "needs no reagent", so it shows only above 0, as on Blizzard's action buttons.
+local function SpellReagentCount(id)
+    local getCount = (C_Spell and C_Spell.GetSpellCastCount) or GetSpellCount
+    if not getCount then return end
+    local ok, n = pcall(getCount, id)
+    if not ok or type(n) ~= "number" then
+        local name = ns.SpellCastName(id)
+        if not name then return end
+        ok, n = pcall(getCount, name)
+        if not ok or type(n) ~= "number" then return end
+    end
+    local isConsumable = (C_Spell and C_Spell.IsConsumableSpell) or IsConsumableSpell
+    local consumable = isConsumable and select(2, pcall(isConsumable, id)) == true
+    if n > 0 or consumable then return n > 9999 and "*" or n end
+end
+
 local function UpdateCount(b, e)
-    if e.type == "item" then
+    if e.type == "spell" then
+        b.count:SetText(SpellReagentCount(e.id) or "")
+        b.icon:SetDesaturated(false)
+    elseif e.type == "item" then
         local f = (C_Item and C_Item.GetItemCount) or GetItemCount
         local count = f(e.id, false, true) or 0
         b.count:SetText(count ~= 1 and count or "")
