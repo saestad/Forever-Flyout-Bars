@@ -520,6 +520,26 @@ function ns:RefreshPetButtons()
     end
 end
 
+-- Spells cast by name with their rank (SpellCastName). When the bars are built at login, the spellbook may not
+-- be loaded yet, so the bare name (the highest rank) was used: once it is, point the popup buttons and the
+-- macros at the rank that was added. Also after learning a spell. Waits for the end of combat if needed.
+function ns:RefreshSpellNames()
+    if InCombatLockdown() then self.pendingRefresh = true return end
+    for _, bar in ipairs(self:Bars()) do
+        local fr = self.frames[bar.id]
+        if fr then
+            for i, e in ipairs(bar.entries) do
+                local b = fr.buttons[i]
+                if b and e.type == "spell" and b.entry == e then
+                    local name = self.SpellCastName(e.id) or e.id
+                    if b:GetAttribute("spell") ~= name then b:SetAttribute("spell", name) end
+                end
+            end
+        end
+    end
+    self:SyncAllMacros()
+end
+
 -- Rebuild the bars that hold outfits (see RefreshOutfitButtons). Waits for the end of combat if needed.
 function ns:RebuildOutfitBars()
     for _, bar in ipairs(self:Bars()) do

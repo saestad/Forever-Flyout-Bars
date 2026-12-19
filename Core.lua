@@ -1016,6 +1016,18 @@ end
 
 function ns:DeleteBar(id)
     if not self:CheckCombat() then return end
+    -- the bar above it in the editor's list gets selected next (the one below, for the first bar)
+    local nextSelected
+    if self.selectedBarId == id then
+        local list = self:Bars()
+        for i, bar in ipairs(list) do
+            if bar.id == id then
+                local other = list[i - 1] or list[i + 1]
+                nextSelected = other and other.id
+                break
+            end
+        end
+    end
     for i, bar in ipairs(self.db.bars) do
         if bar.id == id then
             local idx = self:FindBarMacro(bar)
@@ -1040,7 +1052,7 @@ function ns:DeleteBar(id)
         end
         if changed then self:OnBarChanged(other) end
     end
-    if self.selectedBarId == id then self.selectedBarId = nil end
+    if self.selectedBarId == id then self.selectedBarId = nextSelected end
     self:RefreshConfig()
 end
 
@@ -1444,9 +1456,20 @@ events:RegisterEvent("PLAYER_REGEN_DISABLED")
 for _, e in ipairs({
     "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR",
     "UPDATE_MACROS", "EDIT_MODE_LAYOUTS_UPDATED", "EQUIPMENT_SETS_CHANGED", "TRANSMOG_OUTFITS_CHANGED",
-    "UPDATE_BINDINGS",
+    "UPDATE_BINDINGS", "SPELLS_CHANGED",
 }) do
     pcall(events.RegisterEvent, events, e) -- tolerate events that don't exist on this client
+end
+
+-- SPELLS_CHANGED comes in bursts: refresh the spell names once, a moment later (see RefreshSpellNames)
+local spellRefreshQueued = false
+local function QueueSpellRefresh(delay)
+    if spellRefreshQueued then return end
+    spellRefreshQueued = true
+    C_Timer.After(delay, function()
+        spellRefreshQueued = false
+        ns:RefreshSpellNames()
+    end)
 end
 
 events:SetScript("OnEvent", function(self, event, arg1)
@@ -1474,6 +1497,7 @@ events:SetScript("OnEvent", function(self, event, arg1)
         ns:ClaimCharacterBars()
         ns:SyncAllMacros()
         ns:RebuildOutfitBars() -- outfit data may not have been loaded yet when the bars were built at login
+        QueueSpellRefresh(3) -- the same for spell ranks, in case SPELLS_CHANGED came before this
         ns:RequestScan()
         if ns.firstRun then
             -- a moment after the loading screen, once macros and the UI are ready
@@ -1492,6 +1516,8 @@ events:SetScript("OnEvent", function(self, event, arg1)
         -- key bindings changed: the action buttons' keys that use a popup's gold-framed entry while it's open
         -- (no rescan: our own bindings fire this event too)
         ns:ApplyKeys()
+    elseif event == "SPELLS_CHANGED" then
+        QueueSpellRefresh(0.5)
     elseif event == "PLAYER_REGEN_ENABLED" then
         if ns.firstRun then ns:RunFirstTimeSetup() end
         if ns.pendingRefresh then

@@ -241,14 +241,22 @@ local barsHeader = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 barsHeader:SetPoint("TOPLEFT", dockCheck, "BOTTOMLEFT", 4, -20)
 barsHeader:SetText("Your bars")
 
-local barsText = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-barsText:SetPoint("TOPLEFT", barsHeader, "BOTTOMLEFT", 0, -8)
-barsText:SetPoint("RIGHT", panel, "RIGHT", -24, 0)
+-- the list scrolls, so many bars don't push the rest of the page out of the window
+local barsScroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
+barsScroll:SetPoint("TOPLEFT", barsHeader, "BOTTOMLEFT", 0, -8)
+barsScroll:SetPoint("RIGHT", panel, "RIGHT", -44, 0)
+barsScroll:SetHeight(150)
+local barsChild = CreateFrame("Frame", nil, barsScroll)
+barsChild:SetSize(1, 1)
+barsScroll:SetScrollChild(barsChild)
+
+local barsText = barsChild:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+barsText:SetPoint("TOPLEFT", 0, 0)
 barsText:SetJustifyH("LEFT")
 barsText:SetSpacing(4)
 
 local cmdHeader = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-cmdHeader:SetPoint("TOPLEFT", barsText, "BOTTOMLEFT", 0, -20)
+cmdHeader:SetPoint("TOPLEFT", barsScroll, "BOTTOMLEFT", 0, -20)
 cmdHeader:SetText("Slash commands")
 
 local cmdText = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
@@ -299,7 +307,13 @@ function panel:Refresh()
         lines[#lines + 1] = ("|T%s:16:16:0:0:64:64:5:59:5:59|t  %s  |cff808080(%d entries)|r  %s"):format(
             ns:BarIcon(bar), ns:BarLabel(bar), #bar.entries, STATUS_TEXT[ns:BarStatus(bar)])
     end
+    barsHeader:SetText(#lines > 0 and ("Your bars (%d)"):format(#lines) or "Your bars")
+    local width = barsScroll:GetWidth()
+    if not width or width < 100 then width = 520 end -- (not laid out yet)
+    barsChild:SetWidth(width)
+    barsText:SetWidth(width)
     barsText:SetText(#lines > 0 and table.concat(lines, "\n") or "|cff808080None yet. Click \"Open Bar Editor\" to create one.|r")
+    barsChild:SetHeight(math.max(1, barsText:GetStringHeight() + 4))
 end
 panel:SetScript("OnShow", panel.Refresh)
 

@@ -3,12 +3,18 @@
 ## 2.5.0
 
 New:
-- **Hide count** (under *Action button*): hides the number on the bar's action button, such as the size of a stack of water or the reagents a spell needs. The icon and cooldown stay.
+- **Hide count** (under *Popup*, below *Character only*): hides the number on the bar's action button, such as the size of a stack of water or the reagents a spell needs. The icon and cooldown stay.
+- Ctrl-click **Delete** to delete a bar without the confirmation.
+
+Changed:
+- Deleting a bar selects the bar above it in the list, instead of the first bar.
+- The bar editor is a little taller, to fit the new option.
 
 Fixed:
+- The list of bars on the Options > AddOns page ran out of the window with many bars. It scrolls now.
 - Character-only bars stopped at 18 macros; characters have 30 macro slots.
 - When the macro slots are full, creating or copying a bar no longer leaves a bar with no macro. The addon says the slots are full and doesn't make the bar. Ticking or unticking **Character only** on a bar that has no macro yet now makes it, and moving a macro between the lists no longer loses it if the other list is full.
-- A spell added at a lower rank (Rank 1, say) now casts that rank, from the popup and from the action button, instead of the highest rank you know.
+- A spell added at a lower rank (Rank 1, say) now casts that rank, from the popup and from the action button, instead of the highest rank you know. Bars made before this update switch to the right rank once the spellbook has loaded after login.
 
 ## 2.4.1
 

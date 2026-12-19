@@ -4,7 +4,7 @@ local ADDON, ns = ...
 
 local frame
 
-local WIDTH, HEIGHT = 660, 566
+local WIDTH, HEIGHT = 660, 592
 local LIST_W, ROW_H = 168, 32
 local GRID_COLS, SLOT, SLOT_GAP = 8, 40, 4
 
@@ -901,7 +901,7 @@ function ns:CreateConfig()
 
     local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 12, -52)
-    scroll:SetSize(LIST_W, 410)
+    scroll:SetSize(LIST_W, 436)
     local child = CreateFrame("Frame", nil, scroll)
     child:SetSize(LIST_W, 1)
     scroll:SetScrollChild(child)
@@ -912,9 +912,9 @@ function ns:CreateConfig()
     frame.listEmpty:SetPoint("TOP", scroll, "TOP", 0, -20)
     frame.listEmpty:SetJustifyH("CENTER")
 
-    CreateLabel(frame, "New bar", "GameFontNormalSmall"):SetPoint("TOPLEFT", 16, -472)
+    CreateLabel(frame, "New bar", "GameFontNormalSmall"):SetPoint("TOPLEFT", 16, -498)
     local newBox = CreateEditBox(frame, 112)
-    newBox:SetPoint("TOPLEFT", 22, -488)
+    newBox:SetPoint("TOPLEFT", 22, -514)
     newBox:SetMaxLetters(ns.MAX_NAME)
     AddPlaceholder(newBox, "Name (max " .. ns.MAX_NAME .. ")")
     frame.newBox = newBox
@@ -1073,7 +1073,7 @@ function ns:CreateConfig()
     frame.iconState:SetWordWrap(false)
 
     CreateLabel(right, "Tooltip", "GameFontHighlight"):SetPoint("TOPLEFT", 0, -114)
-    local tipBox = CreateEditBox(right, 236)
+    local tipBox = CreateEditBox(right, 344)
     tipBox:SetPoint("TOPLEFT", 66, -110)
     tipBox:SetMaxLetters(80)
     AddPlaceholder(tipBox, "Blank: the entry's tooltip")
@@ -1093,10 +1093,6 @@ function ns:CreateConfig()
     end)
     SetTooltip(tipBox, "Tooltip", "Text shown when hovering the action button.", "Blank: the gold-framed entry's tooltip.")
     frame.tooltipBox = tipBox
-
-    frame.countCheck = CreateCheck(right, "Hide count", function(on) SetOption("hideCount", on) end)
-    frame.countCheck:SetPoint("TOPLEFT", 312, -109)
-    SetTooltip(frame.countCheck, "Hide count", "Hide the item or reagent count on the action button.")
 
     -- layout section
     CreateHeader(right, "Popup", -136)
@@ -1188,16 +1184,20 @@ function ns:CreateConfig()
     end
     SetTooltip(frame.charCheck, "Character only", "Only on this character. Off: on all your characters.")
 
+    frame.countCheck = CreateCheck(right, "Hide count", function(on) SetOption("hideCount", on) end)
+    frame.countCheck:SetPoint("TOPLEFT", -4, -238)
+    SetTooltip(frame.countCheck, "Hide count", "Hide the item or reagent count on the action button.")
+
     -- contents section
-    frame.contentsHeader = CreateHeader(right, "Contents", -246)
+    frame.contentsHeader = CreateHeader(right, "Contents", -272)
     local hint = CreateLabel(right, GRID_HINT, "GameFontDisableSmall")
-    hint:SetPoint("TOPLEFT", 0, -264)
+    hint:SetPoint("TOPLEFT", 0, -290)
     hint:SetPoint("RIGHT", right, "RIGHT")
     hint:SetWordWrap(false) -- a second line would run into the grid
     frame.gridHint = hint
 
     local grid = CreateFrame("Button", nil, right)
-    grid:SetPoint("TOPLEFT", 0, -284)
+    grid:SetPoint("TOPLEFT", 0, -310)
     grid:SetSize(GRID_COLS * (SLOT + SLOT_GAP) + 2, 3 * (SLOT + SLOT_GAP) + 2)
     grid.bg = grid:CreateTexture(nil, "BACKGROUND")
     grid.bg:SetAllPoints()
@@ -1214,7 +1214,7 @@ function ns:CreateConfig()
 
     -- add by text
     local addBox = CreateEditBox(right, 160)
-    addBox:SetPoint("TOPLEFT", 6, -428)
+    addBox:SetPoint("TOPLEFT", 6, -454)
     AddPlaceholder(addBox, "Name, ID, or shift-click a link")
     frame.addBox = addBox
     local function Adder(kind)
@@ -1251,7 +1251,7 @@ function ns:CreateConfig()
 
     -- feedback line
     frame.feedback = CreateLabel(right, "", "GameFontHighlightSmall")
-    frame.feedback:SetPoint("TOPLEFT", 0, -456)
+    frame.feedback:SetPoint("TOPLEFT", 0, -482)
     frame.feedback:SetPoint("RIGHT", right, "RIGHT")
     frame.feedback:SetWordWrap(true)
 
@@ -1284,9 +1284,14 @@ function ns:CreateConfig()
     delete:SetPoint("BOTTOMRIGHT", 0, 4)
     delete:SetScript("OnClick", function()
         local bar = SelectedBar()
-        if bar then StaticPopup_Show("FMD_DELETE_BAR", ns:BarLabel(bar), nil, bar.id) end
+        if not bar then return end
+        if IsControlKeyDown() then
+            ns:DeleteBarNow(bar.id) -- no confirmation
+        else
+            StaticPopup_Show("FMD_DELETE_BAR", ns:BarLabel(bar), nil, bar.id)
+        end
     end)
-    SetTooltip(delete, "Delete", "Deletes this bar and its macro.")
+    SetTooltip(delete, "Delete", "Deletes this bar and its macro.", "Ctrl-click: no confirmation.")
     frame.editButtons = { renameBtn, well, iconBtn, iconReset, addSpell, addItem, addMacro, addGear, pickup, preview, dup, delete, newBtn, frame.keysBtn }
 
     -- cursor highlight for the grid
@@ -1298,16 +1303,19 @@ function ns:CreateConfig()
     return frame
 end
 
+-- Delete a bar from the editor, and say so.
+function ns:DeleteBarNow(id)
+    local bar = self:GetBar(id)
+    local label = bar and self:BarLabel(bar)
+    self:DeleteBar(id)
+    if label and not self:GetBar(id) then self:Notify("Deleted \"" .. label .. "\".", "info") end
+end
+
 StaticPopupDialogs["FMD_DELETE_BAR"] = {
     text = "Delete the popup bar \"%s\" and its macro?",
     button1 = DELETE or YES,
     button2 = CANCEL or NO,
-    OnAccept = function(_, id)
-        local bar = ns:GetBar(id)
-        local name = bar and bar.name
-        ns:DeleteBar(id)
-        if name and not ns:GetBar(id) then ns:Notify("Deleted \"" .. name .. "\".", "info") end
-    end,
+    OnAccept = function(_, id) ns:DeleteBarNow(id) end,
     timeout = 0,
     whileDead = true,
     hideOnEscape = true,
