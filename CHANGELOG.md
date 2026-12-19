@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.1
+
+Changed:
+- The author is shown as jwel (in the AddOns list and on the settings page).
+
 ## 2.5.0
 
 New:

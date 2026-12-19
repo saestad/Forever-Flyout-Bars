@@ -291,7 +291,7 @@ I use generative AI as a tool while making this addon, mostly to help write and 
 
 ## Author
 
-Made by [saestad](https://github.com/saestad).
+Made by jwel ([saestad](https://github.com/saestad) on GitHub).
 
 ## License
 

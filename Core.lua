@@ -10,7 +10,7 @@ ns.TITLE = "Flyout Bars"
 local GetMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata or function() end
 -- the packager fills in the tag name, "v2.5.0"; the "v" is added where the version is shown
 ns.VERSION = ((GetMetadata(ADDON, "Version") or ""):gsub("^[vV]", ""))
-ns.AUTHOR = GetMetadata(ADDON, "Author") or "saestad"
+ns.AUTHOR = GetMetadata(ADDON, "Author") or "jwel"
 ns.WEBSITE = GetMetadata(ADDON, "X-Website") or "https://github.com/saestad/Forever-Flyout-Bars"
 ns.MAX_ENTRIES = 24
 ns.MAX_NAME = 16 -- WoW macro name limit
