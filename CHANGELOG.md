@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.6.0
+
+Changed:
+- The **What's new** window scrolls when the notes are long, such as after skipping several updates.
+
 ## 2.5.2
 
 Fixed:

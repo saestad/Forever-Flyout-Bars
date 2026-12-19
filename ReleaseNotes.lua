@@ -71,11 +71,13 @@ end
 ---------------------------------------------------------------------------
 
 local WIDTH = 380
+local TEXT_WIDTH = WIDTH - 76
+local MAX_TEXT_HEIGHT = 300 -- taller notes (several versions at once) scroll
+local SCROLLBAR_WIDTH = 22
 local win
 
 local function CreateWindow()
     win = CreateFrame("Frame", "ForeverMacroDropdownWhatsNew", UIParent, "BasicFrameTemplateWithInset")
-    win:SetWidth(WIDTH)
     win:SetFrameStrata("DIALOG")
     win:SetToplevel(true)
     win:SetClampedToScreen(true)
@@ -94,15 +96,22 @@ local function CreateWindow()
     win.icon:SetPoint("TOPLEFT", 14, -32)
     win.icon:SetTexture(ns.ADDON_ICON)
 
-    win.text = win:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    win.text:SetPoint("TOPLEFT", win.icon, "TOPRIGHT", 10, 0)
-    win.text:SetWidth(WIDTH - 76)
+    win.scroll = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
+    win.scroll:SetPoint("TOPLEFT", win.icon, "TOPRIGHT", 10, 0)
+    win.scroll.scrollBarHideable = true -- no scroll bar when everything fits
+    win.child = CreateFrame("Frame", nil, win.scroll)
+    win.child:SetSize(TEXT_WIDTH, 1)
+    win.scroll:SetScrollChild(win.child)
+
+    win.text = win.child:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    win.text:SetPoint("TOPLEFT")
+    win.text:SetWidth(TEXT_WIDTH)
     win.text:SetJustifyH("LEFT")
     win.text:SetSpacing(3)
 
     win.footer = win:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    win.footer:SetPoint("TOPLEFT", win.text, "BOTTOMLEFT", 0, -12)
-    win.footer:SetWidth(WIDTH - 76)
+    win.footer:SetPoint("TOPLEFT", win.scroll, "BOTTOMLEFT", 0, -12)
+    win.footer:SetWidth(TEXT_WIDTH)
     win.footer:SetJustifyH("LEFT")
     win.footer:SetText("Full changelog on CurseForge and GitHub.")
 
@@ -131,7 +140,15 @@ function ns:ShowWhatsNew(list)
         for _, note in ipairs(entry.notes) do lines[#lines + 1] = "- " .. note end
     end
     win.text:SetText(table.concat(lines, "\n"))
-    win:SetHeight(32 + win.text:GetStringHeight() + 12 + win.footer:GetStringHeight() + 46)
+    local textHeight = win.text:GetStringHeight()
+    local shown = math.min(textHeight, MAX_TEXT_HEIGHT)
+    local scrolls = textHeight > MAX_TEXT_HEIGHT
+    win.child:SetHeight(textHeight)
+    win.scroll:SetSize(TEXT_WIDTH, shown)
+    win.scroll:SetVerticalScroll(0) -- start at the newest version
+    if win.scroll.ScrollBar then win.scroll.ScrollBar:SetShown(scrolls) end
+    -- the scroll bar sits to the right of the text: make room for it
+    win:SetSize(WIDTH + (scrolls and SCROLLBAR_WIDTH or 0), 32 + shown + 12 + win.footer:GetStringHeight() + 46)
 
     win:ClearAllPoints()
     local editor = _G.ForeverMacroDropdownConfig
