@@ -23,6 +23,7 @@ local DEFAULTS = {
     perCharacter = false, -- create the macro under the character's macros instead of the account-wide ones
     showBackground = true, -- dark backdrop and border behind the popup's buttons
     numberKeys = false, -- while the popup is open, 1-9 and 0 use its buttons (see ApplyKeys)
+    hideCount = false, -- hide the item or reagent count on the action button (see ApplyHideCount)
 }
 ns.DEFAULTS = DEFAULTS
 
@@ -35,12 +36,28 @@ local function IsCharacterMacro(index)
 end
 ns.IsCharacterMacro = IsCharacterMacro
 
+-- Blizzard sets MAX_CHARACTER_MACROS only once the macro window has loaded (it loads when first opened),
+-- so it can't be counted on: characters have 30 macro slots. CreateMacroChecked still checks that the
+-- macro was really made.
 local function HasRoomForMacro(perCharacter)
     local numAccount, numCharacter = GetNumMacros()
     if perCharacter then
-        return numCharacter < (MAX_CHARACTER_MACROS or 18), "character"
+        return numCharacter < math.max(MAX_CHARACTER_MACROS or 0, 30), "character"
     end
     return numAccount < (MAX_ACCOUNT_MACROS or 120), "account-wide"
+end
+
+-- CreateMacro, but returns nil (and "character" or "account-wide") when the macro wasn't made.
+local function CreateMacroChecked(name, icon, body, perCharacter)
+    local room, scope = HasRoomForMacro(perCharacter)
+    if not room then return nil, scope end
+    local which = perCharacter and 2 or 1
+    local before = select(which, GetNumMacros())
+    local ok, idx = pcall(CreateMacro, name, icon, body, perCharacter and true or nil)
+    if not ok or type(idx) ~= "number" or idx == 0 or select(which, GetNumMacros()) <= before then
+        return nil, scope
+    end
+    return idx
 end
 
 ---------------------------------------------------------------------------
@@ -80,7 +97,27 @@ local function GetItemIcon(id)
     return _G.GetItemIcon and _G.GetItemIcon(id)
 end
 
+local GetSpellSubtext = (C_Spell and C_Spell.GetSpellSubtext) or _G.GetSpellSubtext
+
+-- The name to cast the spell by, and for #showtooltip. The bare name casts the highest rank you know,
+-- so a spell with ranks gets its rank too, as in "Frostbolt(Rank 1)", to cast the rank that was added.
+local function SpellCastName(id)
+    local name = GetSpellName(id)
+    if not name then return end
+    local ok, sub = false, nil
+    if GetSpellSubtext then ok, sub = pcall(GetSpellSubtext, id) end
+    if ok and type(sub) == "string" and sub ~= "" then
+        local ranked = name .. "(" .. sub .. ")"
+        -- only if that finds this spell, or if it's a rank ("Rank 1") and the bare name finds another one
+        if LookupSpellID(ranked) == id or (sub:find("%d") and (LookupSpellID(name) or id) ~= id) then
+            return ranked
+        end
+    end
+    return name
+end
+
 ns.GetSpellName = GetSpellName
+ns.SpellCastName = SpellCastName
 ns.GetSpellIcon = GetSpellIcon
 ns.LookupSpellID = LookupSpellID
 ns.LookupItemID = LookupItemID
@@ -896,12 +933,24 @@ function ns:CreateBar(name)
     local bar = { id = self.db.nextId, name = valid, entries = {} }
     for k, v in pairs(DEFAULTS) do bar[k] = v end
     self.db.nextId = self.db.nextId + 1
-    tinsert(self.db.bars, bar)
-
-    self:BuildBar(bar)
-    self:SyncMacro(bar, true)
+    if not self:AddBarWithMacro(bar) then return end
     self:RefreshConfig()
     return bar
+end
+
+-- Add a new bar and make its macro. A bar whose macro can't be made (the macro slots are full) isn't
+-- kept: it would only be in the addon, with no macro to put on an action bar. SyncMacro says why.
+function ns:AddBarWithMacro(bar)
+    tinsert(self.db.bars, bar)
+    if not self:SyncMacro(bar, true) then
+        for i = #self.db.bars, 1, -1 do
+            if self.db.bars[i] == bar then tremove(self.db.bars, i) break end
+        end
+        self:RefreshConfig()
+        return false
+    end
+    self:BuildBar(bar)
+    return true
 end
 
 -- Copy a bar (entries and settings) under a free name like "Name 2".
@@ -922,10 +971,7 @@ function ns:DuplicateBar(src)
     if src.buttonEntry then bar.buttonEntry = CopyEntry(src.buttonEntry) end
     -- (no key: a key belongs to one bar)
     if bar.perCharacter then bar.owner = CharKey() end
-    tinsert(self.db.bars, bar)
-
-    self:BuildBar(bar)
-    self:SyncMacro(bar, true)
+    if not self:AddBarWithMacro(bar) then return end
     self:Notify("Created \"" .. name .. "\" as a copy of \"" .. src.name .. "\".", "ok")
     self:RefreshConfig()
     return bar
@@ -1010,7 +1056,7 @@ function ns:MacroBody(bar)
     -- (a spell whose name finds another spell gets its own icon instead, see AmbiguousSpellIcon)
     if e and not bar.icon and not self:AmbiguousSpellIcon(e) then
         if e.type == "spell" then
-            tip = GetSpellName(e.id)
+            tip = SpellCastName(e.id)
         elseif e.type == "item" or e.type == "toy" then
             tip = "item:" .. e.id
         end
@@ -1104,12 +1150,11 @@ function ns:SyncMacro(bar, create, force)
         return
     end
     if create then
-        local ok, scope = HasRoomForMacro(bar.perCharacter)
-        if not ok then
-            self:Notify("Your " .. scope .. " macro slots are full. Delete a macro and try again.")
-            return
+        local newIdx, scope = CreateMacroChecked(bar.name, icon, body, bar.perCharacter)
+        if not newIdx then
+            self:Notify("Couldn't make the macro: your " .. scope .. " macro slots are full. Delete a macro and try again.")
         end
-        return CreateMacro(bar.name, icon, body, bar.perCharacter and true or nil)
+        return newIdx
     end
 end
 
@@ -1299,13 +1344,6 @@ function ns:SetBarScope(bar, perCharacter)
 
     local idx = self:FindBarMacro(bar)
     if idx and IsCharacterMacro(idx) ~= perCharacter then
-        local ok, scope = HasRoomForMacro(perCharacter)
-        if not ok then
-            self:Notify("Your " .. scope .. " macro slots are full; can't move the macro.")
-            self:RefreshConfig()
-            return
-        end
-
         local slots = {}
         for slot = 1, MAX_ACTION_SLOTS do
             if GetActionInfo(slot) == "macro" and GetActionText(slot) == bar.name then
@@ -1313,21 +1351,33 @@ function ns:SetBarScope(bar, perCharacter)
             end
         end
 
+        -- make the new macro first: if that fails, the old one is still there
+        local newIdx, scope = CreateMacroChecked(bar.name, self:MacroIcon(bar), self:MacroBody(bar), perCharacter)
+        if not newIdx then
+            self:Notify("Your " .. scope .. " macro slots are full; can't move the macro.")
+            self:RefreshConfig()
+            return
+        end
         bar.perCharacter = perCharacter
         bar.owner = perCharacter and CharKey() or nil
+        -- the old macro is in the other list, so deleting it doesn't move the new one
         DeleteMacro(idx)
-        local newIdx = CreateMacro(bar.name, self:MacroIcon(bar), self:MacroBody(bar), perCharacter or nil)
-        if newIdx then
+        ClearCursor()
+        for _, slot in ipairs(slots) do
+            PickupMacro(newIdx)
+            PlaceAction(slot)
             ClearCursor()
-            for _, slot in ipairs(slots) do
-                PickupMacro(newIdx)
-                PlaceAction(slot)
-                ClearCursor()
-            end
         end
     else
+        local was, wasOwner = bar.perCharacter, bar.owner
         bar.perCharacter = perCharacter
         bar.owner = perCharacter and CharKey() or nil
+        -- no macro on this character yet (its slots were full when the bar was made): make it now
+        if not idx and not self:SyncMacro(bar, true) then
+            bar.perCharacter, bar.owner = was, wasOwner
+            self:RefreshConfig()
+            return
+        end
     end
 
     self:Notify(("\"%s\" is now %s."):format(self:BarLabel(bar), perCharacter

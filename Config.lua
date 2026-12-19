@@ -1073,7 +1073,7 @@ function ns:CreateConfig()
     frame.iconState:SetWordWrap(false)
 
     CreateLabel(right, "Tooltip", "GameFontHighlight"):SetPoint("TOPLEFT", 0, -114)
-    local tipBox = CreateEditBox(right, 344)
+    local tipBox = CreateEditBox(right, 236)
     tipBox:SetPoint("TOPLEFT", 66, -110)
     tipBox:SetMaxLetters(80)
     AddPlaceholder(tipBox, "Blank: the entry's tooltip")
@@ -1093,6 +1093,10 @@ function ns:CreateConfig()
     end)
     SetTooltip(tipBox, "Tooltip", "Text shown when hovering the action button.", "Blank: the gold-framed entry's tooltip.")
     frame.tooltipBox = tipBox
+
+    frame.countCheck = CreateCheck(right, "Hide count", function(on) SetOption("hideCount", on) end)
+    frame.countCheck:SetPoint("TOPLEFT", 312, -109)
+    SetTooltip(frame.countCheck, "Hide count", "Hide the item or reagent count on the action button.")
 
     -- layout section
     CreateHeader(right, "Popup", -136)
@@ -1368,6 +1372,7 @@ function ns:RefreshConfig()
     frame.bgCheck:SetChecked(bar.showBackground ~= false)
     frame.charCheck:SetChecked(bar.perCharacter)
     frame.numCheck:SetChecked(bar.numberKeys)
+    frame.countCheck:SetChecked(bar.hideCount)
     if not frame.hideBox:HasFocus() then frame.hideBox:SetText(tostring(bar.autoHide)) end
     if not frame.spacingBox:HasFocus() then frame.spacingBox:SetText(tostring(bar.spacing)) end
     if not frame.linesBox:HasFocus() then frame.linesBox:SetText(tostring(bar.lines or 1)) end

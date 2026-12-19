@@ -449,8 +449,8 @@ local function ConfigureButton(b, e, bar)
         return
     elseif e.type == "spell" then
         b:SetAttribute("type", "spell")
-        -- the name casts the highest known rank; fall back to the ID
-        b:SetAttribute("spell", ns.GetSpellName(e.id) or e.id)
+        -- by name, with its rank if it has one (see SpellCastName); fall back to the ID
+        b:SetAttribute("spell", ns.SpellCastName(e.id) or e.id)
     elseif e.type == "item" then
         b:SetAttribute("type", "item")
         b:SetAttribute("item", "item:" .. e.id)
@@ -951,7 +951,45 @@ function ns:ScanAnchors()
     end
     self:LinkNested() -- after the anchors: bars only inside other bars take the size of the button they open from
     self:ApplyKeys() -- the keys of the action buttons holding each bar
+    self:ApplyHideCount()
     self:RefreshConfig()
+end
+
+-- "Hide count": the item or reagent count (a stack of water, say) on the action buttons holding the bar is
+-- made transparent, so the button's own updates don't bring it back. Its icon and cooldown stay.
+-- Set whenever the anchors are scanned; a button that no longer holds such a bar gets its count back.
+local hiddenCounts = {} -- [count font string] = true
+
+local function CountRegion(f)
+    local c = f.Count
+    if type(c) ~= "table" then
+        local name = f:GetName()
+        c = name and _G[name .. "Count"]
+    end
+    if type(c) == "table" and type(c.SetAlpha) == "function" then return c end
+end
+
+function ns:ApplyHideCount()
+    local hide = {}
+    for _, bar in ipairs(self:Bars()) do
+        local fr = self.frames[bar.id]
+        if bar.hideCount and fr and fr.holders then
+            for _, f in ipairs(fr.holders) do
+                local ok, c = pcall(CountRegion, f)
+                if ok and c then hide[c] = true end
+            end
+        end
+    end
+    for c in pairs(hiddenCounts) do
+        if not hide[c] then
+            c:SetAlpha(1)
+            hiddenCounts[c] = nil
+        end
+    end
+    for c in pairs(hide) do
+        c:SetAlpha(0)
+        hiddenCounts[c] = true
+    end
 end
 
 -- Coalesce bursts of action bar events into one scan.

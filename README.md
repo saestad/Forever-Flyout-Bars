@@ -140,6 +140,7 @@ Messages about what you just did (added, removed, errors) show in the editor und
 Action button (the macro's button on your action bar):
 - **Icon**: drop a spell, item, toy, mount, macro, equipment set or outfit on the icon slot (or on the macro icon at the top) to use its icon. It doesn't need to be on the bar. If it is, the button also shows its cooldown, as with ctrl-click. **Change...** (or clicking the slot) opens an icon search: type part of the name of a spell, item, mount, toy, macro, equipment set or outfit, or a spell, item or icon file ID, and click an icon. It searches every spell in the game (mounts are spells too) and your equipped gear, bags, macros, toys and collected mounts. The first time it opens, reading all spells takes a few seconds; the progress shows under the icons. With nothing typed, it shows your own spells, items, toys and mounts. **All icons...** there opens Blizzard's icon picker for the bar's macro, which has every icon but no search. The bar keeps the icon you pick when you add, remove or reorder entries, and on every character. Ctrl-clicking an entry in the grid uses that entry's icon instead. **Reset** goes back to the first entry's icon. Picking the **?** icon goes back to the gold-framed entry's icon. With its own icon, the button doesn't show an entry's cooldown or item count.
 - **Tooltip**: text shown when you hover over the button. Leave it blank to show the gold-framed entry's tooltip, or the bar's name if the bar has its own icon (nothing, for a bar without a name).
+- **Hide count**: hides the number on the action button, such as the size of a stack of water or the reagents a spell needs. Its icon and cooldown stay.
 
 Options per bar:
 - **Columns / Rows**: how many columns a vertical popup has (or rows, for a horizontal one). Entries fill the line nearest the action button first, then the popup grows in its direction. For example, opening up with 3 columns puts entries 1-3 in the bottom row, 4-6 above them, and so on. 1 = a single line.
@@ -188,7 +189,7 @@ On login a single chat line shows the version and the two main commands. Turn it
 
 - Up to 24 entries per bar.
 - Bar names are macro names: at most 16 characters, unique, and not the name of a macro you made yourself.
-- Each bar uses one macro slot. Blizzard allows 120 general (account-wide) and 18 character-specific macros. If they're full, the addon says so and you need to delete a macro first.
+- Each bar uses one macro slot. Blizzard allows 120 general (account-wide) and 30 character-specific macros. If they're full, the addon says so and doesn't make the bar (or the copy); delete a macro first.
 - Items can be added by name only if the game has seen them this session. Otherwise drag the item in, shift-click its link, or use its item ID.
 - Bars can't be created or changed in combat. Popups still open, close and cast in combat, and their keys work.
 - Keys can't be set or moved in combat. If you change a key binding or move a bar's macro in combat, its keys follow when combat ends.
