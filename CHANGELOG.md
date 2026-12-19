@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.2
+
+Fixed:
+- The **What's new** window didn't show for players who updated straight from 2.4.1 or earlier to 2.5.1. It now shows the 2.5 notes once for everyone, also if you already saw them in 2.5.0.
+
 ## 2.5.1
 
 Changed:

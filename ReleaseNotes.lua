@@ -5,9 +5,12 @@ local ADDON, ns = ...
 
 -- Newest first. Only versions with something worth telling get an entry: a version without one
 -- shows nothing. Keep each list short; the full changelog is on CurseForge and GitHub.
+-- version: the release that shows the notes. label: the version in the heading, if it's another one.
 ns.RELEASE_NOTES = {
     {
-        version = "2.5.0",
+        -- 2.5.0's notes: 2.5.1 came out right after it and didn't show them to players who skipped 2.5.0
+        version = "2.5.2",
+        label = "2.5",
         notes = {
             "|cffffd100Hide count|r (under Popup): hides the stack or reagent count on the action button.",
             "Spells added at a lower rank (Rank 1, say) cast that rank, not the highest.",
@@ -41,7 +44,7 @@ local function BaseVersion(v)
 end
 
 -- Release notes newer than the version last seen, up to the installed one, newest first.
--- seen nil (updated from a version before this window existed): only the installed version's notes.
+-- seen nil: updated from a version before this window existed, so none of them have been seen.
 local function NotesSince(seen, current)
     local cur = ParseVersion(current)
     if not cur then return {} end
@@ -49,11 +52,9 @@ local function NotesSince(seen, current)
     local list = {}
     for _, entry in ipairs(ns.RELEASE_NOTES) do
         local v = ParseVersion(entry.version)
-        if v and not Newer(v, cur) then
-            if last and Newer(v, last) or not last and not Newer(cur, v) then
-                list[#list + 1] = entry
-                if #list >= MAX_SHOWN then break end
-            end
+        if v and not Newer(v, cur) and (not last or Newer(v, last)) then
+            list[#list + 1] = entry
+            if #list >= MAX_SHOWN then break end
         end
     end
     return list
@@ -115,11 +116,10 @@ local function CreateWindow()
     win:Hide()
 end
 
--- Show the notes. list: entries from RELEASE_NOTES (default: the installed version's, or the newest).
+-- Show the notes. list: entries from RELEASE_NOTES (default: the newest).
 function ns:ShowWhatsNew(list)
     if not list or #list == 0 then
-        list = NotesSince(nil, self.VERSION)
-        if #list == 0 and self.RELEASE_NOTES[1] then list = { self.RELEASE_NOTES[1] } end
+        list = { self.RELEASE_NOTES[1] }
     end
     if #list == 0 then return end
     if not win then CreateWindow() end
@@ -127,7 +127,7 @@ function ns:ShowWhatsNew(list)
     local lines = {}
     for i, entry in ipairs(list) do
         if i > 1 then lines[#lines + 1] = " " end
-        lines[#lines + 1] = "|cff33ccffVersion " .. entry.version .. "|r"
+        lines[#lines + 1] = "|cff33ccffVersion " .. (entry.label or entry.version) .. "|r"
         for _, note in ipairs(entry.notes) do lines[#lines + 1] = "- " .. note end
     end
     win.text:SetText(table.concat(lines, "\n"))
