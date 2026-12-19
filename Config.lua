@@ -1342,6 +1342,11 @@ function ns:RefreshConfig()
     local selected = self.selectedBarId and self:GetBar(self.selectedBarId)
     if not (selected and self:BarHere(selected)) then self.selectedBarId = nil end
     if not self.selectedBarId and bars[1] then self.selectedBarId = bars[1].id end
+    -- a different bar picked in the editor: select its macro in the macro window too
+    if self.selectedBarId ~= frame.lastSelectedId then
+        if frame.lastSelectedId ~= nil then self:QueueMacroWindowSync(true) end
+        frame.lastSelectedId = self.selectedBarId
+    end
 
     for i, bar in ipairs(bars) do
         local b = frame.listButtons[i] or CreateListButton(i)
@@ -1535,17 +1540,83 @@ end
 
 -- Any change to a macro (the addon rewriting a bar's icon, a new bar's macro) makes the macro window
 -- refresh, and it then selects whatever macro is at its selected position again: often another bar's.
--- Selections right after a macro change are that refresh, not the player, so the editor ignores them.
+-- Selections right after a macro change are that refresh, not the player, so the editor ignores them,
+-- unless the mouse is over the macro window: clicking a macro there saves the previous one first
+-- (a macro change), and that click still counts.
 local lastMacroChange = 0
+local selectingFromEditor = false
+local syncQueued, syncForce = false, false
+
+local function MacroWindowName()
+    local fs = _G.MacroFrameSelectedMacroName
+    local name = fs and fs:GetText()
+    return name ~= "" and name or nil
+end
+
+local function IsBarMacroName(name)
+    for _, bar in ipairs(ns:Bars()) do
+        if bar.name == name then return true end
+    end
+    return false
+end
+
+-- Select the bar's macro in the macro window, switching tabs if needed.
+local function SelectInMacroWindow(bar)
+    local mf = MacroWindow()
+    if not mf or not bar or not mf.SelectMacro or InCombatLockdown() then return end
+    if MacroWindowName() == bar.name then return end
+    selectingFromEditor = true
+    pcall(function()
+        if mf.SaveMacro then mf:SaveMacro() end -- keep what the player typed, as a click there would
+        local idx = ns:FindBarMacro(bar)
+        if not idx or idx == 0 then return end
+        local tab = ns.IsCharacterMacro(idx) and 2 or 1
+        if PanelTemplates_GetSelectedTab(mf) ~= tab and mf.ChangeTab then mf:ChangeTab(tab) end
+        mf:SelectMacro(idx - (mf.macroBase or 0), true)
+    end)
+    selectingFromEditor = false
+end
+
+-- Put the editor's bar back in the macro window shortly, after the window's own refresh. force: also
+-- when the window shows a macro that isn't a bar's (the editor picked another bar, or a macro was
+-- made or deleted). Otherwise only when it shows another bar's macro, so a macro the player picked
+-- there stays selected.
+function ns:QueueMacroWindowSync(force)
+    syncForce = syncForce or force
+    if syncQueued then return end
+    syncQueued = true
+    C_Timer.After(0.1, function()
+        syncQueued = false
+        local forced = syncForce
+        syncForce = false
+        if not frame or not frame:IsShown() then return end
+        local bar = SelectedBar()
+        local name = MacroWindowName()
+        if not bar or name == bar.name then return end
+        if forced or not name or IsBarMacroName(name) then SelectInMacroWindow(bar) end
+    end)
+end
+
 for _, fn in ipairs({ "CreateMacro", "EditMacro", "DeleteMacro" }) do
-    if type(_G[fn]) == "function" then hooksecurefunc(fn, function() lastMacroChange = GetTime() end) end
+    if type(_G[fn]) == "function" then
+        hooksecurefunc(fn, function()
+            lastMacroChange = GetTime()
+            local mf = MacroWindow()
+            if mf and not mf:IsMouseOver() and not selectingFromEditor then
+                ns:QueueMacroWindowSync(fn ~= "EditMacro") -- the addon changed it, not the macro window
+            end
+        end)
+    end
 end
 
 -- Select the bar whose macro is selected in the macro window. force: also right after a macro change
 -- (the macro window was just opened).
 local function SyncSelectionFromMacroWindow(force)
-    if not frame or not frame:IsShown() then return end
-    if not force and GetTime() - lastMacroChange < 0.5 then return end
+    if not frame or not frame:IsShown() or selectingFromEditor then return end
+    if not force and GetTime() - lastMacroChange < 0.5 then
+        local mf = MacroWindow()
+        if not (mf and mf:IsMouseOver()) then return end
+    end
     local fs = _G.MacroFrameSelectedMacroName
     local name = fs and fs:GetText()
     if not name then return end

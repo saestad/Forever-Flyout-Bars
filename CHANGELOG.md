@@ -9,8 +9,10 @@ New:
 Changed:
 - Deleting a bar selects the bar above it in the list, instead of the first bar.
 - The bar editor is a little taller, to fit the new option.
+- Selecting a bar in the editor selects its macro in the macro window too, switching tabs if needed. After deleting, copying or making a bar, the macro window shows the bar the editor shows.
 
 Fixed:
+- Clicking one of the addon's macros in the macro window sometimes didn't select its bar in the editor.
 - The list of bars on the Options > AddOns page ran out of the window with many bars. It scrolls now.
 - Character-only bars stopped at 18 macros; characters have 30 macro slots.
 - When the macro slots are full, creating or copying a bar no longer leaves a bar with no macro. The addon says the slots are full and doesn't make the bar. Ticking or unticking **Character only** on a bar that has no macro yet now makes it, and moving a macro between the lists no longer loses it if the other list is full.

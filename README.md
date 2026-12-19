@@ -81,7 +81,7 @@ The bar editor always opens together with Blizzard's macro window, attached to i
 How the two windows go together:
 - Closing either one closes both, when they were opened together. If you opened `/macro` yourself, closing the editor leaves the macro window open.
 - If the editor was already open on its own before the macro window opened, it attaches while the macro window is open, then goes back to its own position.
-- Selecting one of the addon's macros in the macro window selects that bar in the editor.
+- Selecting one of the addon's macros in the macro window selects that bar in the editor, and selecting a bar in the editor selects its macro in the macro window (switching between the General and character tabs if needed).
 - **Change Name/Icon** in the macro window opens Blizzard's icon picker where the editor sits, so the editor steps aside while the picker is open and comes back when it closes. An icon picked there for one of the addon's macros becomes that bar's icon, and a new name renames the bar.
 - Other Blizzard windows (spellbook, professions, character, ...) open side by side with the macro window, and the editor moves to the right of the right-most one, clear of side tabs such as the professions window's. Nothing covers it, so you can drag spells and items straight into the grid.
 - If your screen is too narrow for everything side by side, drag the editor by its title bar to put it somewhere else. It stays there until you close it, and attaches again the next time it opens.
