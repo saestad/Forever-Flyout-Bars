@@ -5,6 +5,11 @@
 Changed:
 - The **What's new** window scrolls when the notes are long, such as after skipping several updates.
 
+Fixed:
+- The key of the action button holding a bar kept using the bar's gold-framed entry after a druid form, warrior stance, stealth or Shift+number switched the action bar to another page in combat, even though the button then showed another action. The key now does what's on the button on that page, and uses the gold-framed entry again when the bar is back on the page with the macro.
+- After deleting a bar, the macro window sometimes selected the macro below it instead of the bar the editor selected.
+- Deleting a bar while its macro was selected in the macro window could, at the wrong moment, save the deleted macro's text into the macro below it.
+
 ## 2.5.2
 
 Fixed:

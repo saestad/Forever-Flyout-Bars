@@ -8,6 +8,13 @@ local ADDON, ns = ...
 -- version: the release that shows the notes. label: the version in the heading, if it's another one.
 ns.RELEASE_NOTES = {
     {
+        version = "2.6.0",
+        notes = {
+            "The action button's key follows druid forms, stances, stealth and Shift+number pages, also in combat: on another page it does what's on the button there.",
+            "After deleting a bar, the macro window selects the same bar as the editor.",
+        },
+    },
+    {
         -- 2.5.0's notes: 2.5.1 came out right after it and didn't show them to players who skipped 2.5.0
         version = "2.5.2",
         label = "2.5",

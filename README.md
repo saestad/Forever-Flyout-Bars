@@ -119,6 +119,7 @@ Transmog outfits:
 
 Keys:
 - The key of the action button that holds a bar uses its gold-framed entry (the first one, unless you ctrl-clicked another) right away, also in combat; clicking the action button opens the popup. With **Keys** checked, the key opens the popup instead, and pressing it again uses the gold-framed entry. Your Key Bindings settings don't change.
+- The key follows the page of the action bar. When a druid form, warrior stance, stealth or Shift+number switches the bar to a page where that button shows something else, the key does what's on the button there, also in combat.
 - **Keys** (under *Popup*): while the popup is open, 1-9 and 0 use its buttons, and each button shows its key, also in the editor's grid. Closing the popup gives the keys back to your action bars. Every button keeps its own key, the gold-framed one too, so with the bar on E, both E and the gold-framed button's key use it. If one of the popup keys is E itself, that button's key wins while the popup is open.
 - **Set...** next to it changes the keys, as in Blizzard's Quick Keybind Mode: hover a slot in Contents and press a key (with Shift, Ctrl or Alt if you like, or mouse buttons 3-5). Backspace or right-click takes a slot's key away. Escape or **Done** finishes. The keys are the same for all bars. Right-clicking **Set...** goes back to 1-9 and 0.
 

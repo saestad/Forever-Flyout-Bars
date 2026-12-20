@@ -647,6 +647,46 @@ end
 
 local keyOwner = CreateFrame("Frame")
 
+-- Druid forms, warrior stances, stealth and the action bar page (Shift+number) switch the main bar to
+-- another page, also in combat, when override bindings can't be changed. A key bound to the popup's
+-- entry because the button showed the bar's macro would then still use that entry, although the
+-- button now shows another action. So keys of buttons that change page are bound by a secure state
+-- driver instead: only while the bar is on the page it was on when the keys were set (ApplyKeys).
+-- On any other page the key does what it normally does.
+local PAGE_STATE
+do
+    local clauses = {}
+    for page = 1, 6 do
+        for bonus = 1, 5 do clauses[#clauses + 1] = ("[actionbar:%d,bonusbar:%d] %d-%d"):format(page, bonus, page, bonus) end
+        clauses[#clauses + 1] = ("[actionbar:%d] %d-0"):format(page, page)
+    end
+    PAGE_STATE = table.concat(clauses, "; ") .. "; 0-0"
+end
+
+local PAGED_BINDS = [[
+    self:ClearBindings()
+    local state = self:GetAttribute("state-fmdpage")
+    local n = self:GetAttribute("fmd-nbinds") or 0
+    for i = 1, n do
+        if self:GetAttribute("fmd-bindstate" .. i) == state then
+            self:SetBindingClick(false, self:GetAttribute("fmd-bindkey" .. i), self:GetAttribute("fmd-bindbtn" .. i))
+        end
+    end
+]]
+
+local pagedKeyOwner = CreateFrame("Frame", nil, UIParent, "SecureHandlerStateTemplate")
+pagedKeyOwner:SetAttribute("_onstate-fmdpage", PAGED_BINDS)
+RegisterStateDriver(pagedKeyOwner, "fmdpage", PAGE_STATE)
+
+-- Whether the button shows another action when the bar changes page: Blizzard's main bar, and bars of
+-- bar addons that page with a state driver on the bar (Bartender4, ElvUI, ...).
+local function ButtonPages(f)
+    local name = f:GetName()
+    if name and name:match("^ActionButton%d+$") then return true end
+    local parent = f:GetParent()
+    return parent ~= nil and parent.GetAttribute ~= nil and parent:GetAttribute("state-page") ~= nil
+end
+
 -- The binding commands that can press this action button: Blizzard's bars (ACTIONBUTTON2,
 -- MULTIACTIONBAR1BUTTON2, ...) and click bindings, which bar addons use (Bartender4, Dominos, ElvUI, ...).
 local function BindingCommands(f)
@@ -678,24 +718,27 @@ local function BindingCommands(f)
     return cmds
 end
 
--- The keys bound to the action buttons holding the bar (found by ScanAnchors), as a sorted list.
+-- The keys bound to the action buttons holding the bar (found by ScanAnchors), as a sorted list, and
+-- for each key whether its button changes page (ButtonPages).
 local function OpenKeys(fr)
-    local set, list = {}, {}
+    local set, list, paged = {}, {}, {}
     for _, f in ipairs(fr.holders or {}) do
         local ok, cmds = pcall(BindingCommands, f)
         if ok then
+            local okPages, pages = pcall(ButtonPages, f)
             for _, cmd in ipairs(cmds) do
                 for _, key in ipairs({ GetBindingKey(cmd) }) do
                     if type(key) == "string" and not set[key] then
                         set[key] = true
                         list[#list + 1] = key
+                        paged[key] = okPages and pages or false
                     end
                 end
             end
         end
     end
     table.sort(list)
-    return list
+    return list, paged
 end
 
 local appliedKeys -- what ApplyKeys last bound, so it only rebinds when something changed
@@ -705,6 +748,7 @@ function ns:ApplyKeys()
     if InCombatLockdown() then self.pendingRefresh = true return end
     local binds, sig = {}, {}
     local used = {}
+    local state = SecureCmdOptionParse(PAGE_STATE) or "0-0" -- the page the bars are on now
     for _, bar in ipairs(self:Bars()) do
         local fr = self.frames[bar.id]
         if fr then
@@ -713,7 +757,8 @@ function ns:ApplyKeys()
             local first = b and b:GetName() or nil
 
             -- the keys of the action button(s) holding the bar
-            local keys = first and OpenKeys(fr) or {}
+            local keys, paged = {}, {}
+            if first then keys, paged = OpenKeys(fr) end
             local popup = fr.popup
 
             -- Popup keys (1-9 and 0, or the player's own list): button n gets the n-th key, the gold-framed
@@ -757,8 +802,8 @@ function ns:ApplyKeys()
                 for _, key in ipairs(keys) do
                     if not used[key] then
                         used[key] = true
-                        binds[#binds + 1] = { key, first }
-                        sig[#sig + 1] = key .. "=" .. first
+                        binds[#binds + 1] = { key, first, paged[key] }
+                        sig[#sig + 1] = key .. "=" .. first .. (paged[key] and ("@" .. state) or "")
                     end
                 end
             end
@@ -774,7 +819,19 @@ function ns:ApplyKeys()
     if rebinds > 20 then return end
     appliedKeys = signature
     ClearOverrideBindings(keyOwner)
-    for _, bind in ipairs(binds) do SetOverrideBindingClick(keyOwner, false, bind[1], bind[2], "LeftButton") end
+    local n = 0
+    for _, bind in ipairs(binds) do
+        if bind[3] then
+            n = n + 1
+            pagedKeyOwner:SetAttribute("fmd-bindkey" .. n, bind[1])
+            pagedKeyOwner:SetAttribute("fmd-bindbtn" .. n, bind[2])
+            pagedKeyOwner:SetAttribute("fmd-bindstate" .. n, state)
+        else
+            SetOverrideBindingClick(keyOwner, false, bind[1], bind[2], "LeftButton")
+        end
+    end
+    pagedKeyOwner:SetAttribute("fmd-nbinds", n)
+    pagedKeyOwner:Execute(PAGED_BINDS)
 end
 
 function ns:BuildAll()
